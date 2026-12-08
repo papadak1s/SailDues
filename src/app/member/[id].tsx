@@ -4,11 +4,14 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Member, Transaction, euro, isoToGR } from '../../db/database';
 
+// A transaction plus the username of the admin who entered it
+type TransactionRow = Transaction & { created_by_name: string | null };
+
 export default function MemberScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
   const [member, setMember] = useState<Member | null>(null);
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRow[]>([]);
 
   // Reload every time we come back to this screen (e.g. after a new payment)
   useFocusEffect(
@@ -16,8 +19,12 @@ export default function MemberScreen() {
       (async () => {
         setMember(await db.getFirstAsync<Member>('SELECT * FROM members WHERE id = ?', Number(id)));
         setTransactions(
-          await db.getAllAsync<Transaction>(
-            'SELECT * FROM transactions WHERE member_id = ? ORDER BY date DESC, id DESC',
+          await db.getAllAsync<TransactionRow>(
+            `SELECT t.*, a.username AS created_by_name
+               FROM transactions t
+               LEFT JOIN admins a ON a.id = t.created_by
+              WHERE t.member_id = ?
+              ORDER BY t.date DESC, t.id DESC`,
             Number(id)
           )
         );
@@ -89,6 +96,7 @@ export default function MemberScreen() {
                 <Text style={styles.sub}>
                   {isoToGR(item.date)}
                   {item.receipt_no ? `  ·  🧾 Απόδειξη #${item.receipt_no}` : ''}
+                  {item.created_by_name ? `  ·  👤 ${item.created_by_name}` : ''}
                 </Text>
               </View>
               <Text style={isCharge ? styles.amountCharge : styles.amountPayment}>

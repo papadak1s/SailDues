@@ -1,4 +1,4 @@
-import { Link, useFocusEffect } from 'expo-router';
+import { Link, Stack, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -23,6 +23,16 @@ export default function MembersScreen() {
 
   return (
     <View style={styles.container}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Link href="/settings" style={styles.headerLink}>
+              ⚙️ Ρυθμίσεις
+            </Link>
+          ),
+        }}
+      />
+
       <View style={styles.summary}>
         <Text style={styles.summaryLabel}>Σύνολο οφειλών</Text>
         <Text style={styles.summaryAmount}>{euro(totalOwed)}</Text>
@@ -82,6 +92,7 @@ function balanceLabel(b: number) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
+  headerLink: { fontSize: 15, color: '#0d47a1', paddingHorizontal: 12 },
   summary: { backgroundColor: '#0d47a1', borderRadius: 12, padding: 16, alignItems: 'center', marginBottom: 12 },
   summaryLabel: { color: '#bbdefb', fontSize: 14 },
   summaryAmount: { color: 'white', fontSize: 28, fontWeight: 'bold', marginVertical: 4 },
