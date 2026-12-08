@@ -27,7 +27,7 @@ export default function MembersScreen() {
         options={{
           headerRight: () => (
             <Link href="/settings" style={styles.headerLink}>
-              ⚙️ Ρυθμίσεις
+              Ρυθμίσεις
             </Link>
           ),
         }}

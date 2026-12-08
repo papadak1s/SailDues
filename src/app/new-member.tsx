@@ -2,13 +2,16 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { useAuth } from '../lib/auth';
 import { LIMITS, validateEmail, validateMemberNo, validateName, validatePhone } from '../lib/validation';
 
-type Errors = { name?: string; memberNo?: string; phone?: string; email?: string };
+type Errors = { name?: string; memberNo?: string; phone?: string; email?: string; password?: string };
 
 export default function NewMemberScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const { verifyPassword } = useAuth();
+  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [memberNo, setMemberNo] = useState('');
   const [phone, setPhone] = useState('');
@@ -29,8 +32,16 @@ export default function NewMemberScreen() {
       if (exists) e.memberNo = 'Υπάρχει ήδη μέλος με αυτόν τον αριθμό μητρώου.';
     }
 
+    // The admin must confirm with their password
+    if (!password) {
+      e.password = 'Γράψε τον κωδικό διαχειριστή για να επιβεβαιώσεις.';
+    } else if (!(await verifyPassword(password))) {
+      e.password = 'Λάθος κωδικός διαχειριστή.';
+      setPassword('');
+    }
+
     setErrors(e);
-    if (e.name || e.memberNo || e.phone || e.email) return;
+    if (e.name || e.memberNo || e.phone || e.email || e.password) return;
 
     await db.runAsync(
       'INSERT INTO members (name, member_no, phone, email) VALUES (?, ?, ?, ?)',
@@ -86,6 +97,19 @@ export default function NewMemberScreen() {
         placeholder="onoma@domain.gr"
       />
       {errors.email ? <Text style={styles.error}>{errors.email}</Text> : null}
+
+      <Text style={styles.label}>Κωδικός διαχειριστή *</Text>
+      <TextInput
+        style={errors.password ? styles.inputError : styles.input}
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={LIMITS.password}
+        onSubmitEditing={save}
+      />
+      {errors.password ? <Text style={styles.error}>{errors.password}</Text> : null}
 
       <Pressable style={styles.button} onPress={save}>
         <Text style={styles.buttonText}>Αποθήκευση</Text>

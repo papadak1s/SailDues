@@ -47,7 +47,7 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={styles.card}>
-        <Text style={styles.logo}>⛵</Text>
+        <Text style={styles.logo}></Text>
         <Text style={styles.club}>{CLUB.name}</Text>
         <Text style={styles.title}>Σύνδεση διαχειριστή</Text>
 

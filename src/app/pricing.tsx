@@ -73,7 +73,7 @@ export default function PricingScreen() {
         );
       })}
 
-      {message ? <Text style={styles.success}>✅ {message}</Text> : null}
+      {message ? <Text style={styles.success}>Επιτυχής:{message}</Text> : null}
 
       <Pressable style={styles.button} onPress={save}>
         <Text style={styles.buttonText}>Αποθήκευση τιμών</Text>

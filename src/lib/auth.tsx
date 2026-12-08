@@ -7,6 +7,7 @@ export type Admin = { id: number; username: string };
 type AuthContextValue = {
   admin: Admin | null; // null = nobody logged in
   login: (username: string, password: string) => Promise<boolean>;
+  verifyPassword: (password: string) => Promise<boolean>;
   logout: () => void;
 };
 
@@ -33,11 +34,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return true;
   }
 
+  // Checks the password of the admin who is ALREADY logged in (e.g. before adding a member)
+  async function verifyPassword(password: string) {
+    if (!admin) return false;
+    const row = await db.getFirstAsync<{ password_hash: string; salt: string }>(
+      'SELECT password_hash, salt FROM admins WHERE id = ?',
+      admin.id
+    );
+    if (!row) return false;
+    const hash = await hashPassword(password, row.salt);
+    return hash === row.password_hash;
+  }
+
   function logout() {
     setAdmin(null);
   }
 
-  return <AuthContext.Provider value={{ admin, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ admin, login, verifyPassword, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
