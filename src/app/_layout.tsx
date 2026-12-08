@@ -28,6 +28,11 @@ function RootStack() {
         <Stack.Screen name="receipt/[id]" options={{ title: 'Απόδειξη' }} />
         <Stack.Screen name="settings" options={{ title: 'Ρυθμίσεις' }} />
         <Stack.Screen name="pricing" options={{ title: 'Τιμοκατάλογος' }} />
+        <Stack.Screen name="edit-member/[id]" options={{ title: 'Επεξεργασία μέλους' }} />
+        <Stack.Screen name="transaction/[id]" options={{ title: 'Κίνηση' }} />
+        <Stack.Screen name="change-password" options={{ title: 'Αλλαγή κωδικού' }} />
+        <Stack.Screen name="bulk-charge" options={{ title: 'Μαζική χρέωση' }} />
+        <Stack.Screen name="data" options={{ title: 'Δεδομένα' }} />
       </Stack.Protected>
 
       {/* Only visible when nobody is logged in */}

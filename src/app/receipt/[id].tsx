@@ -5,7 +5,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CLUB } from '../../config/club';
-import { euro, isoToGR } from '../../db/database';
+import { euro, isoToGR, signedAmountSql } from '../../db/database';
 import { balanceText, ReceiptData, receiptHtml } from '../../lib/receiptHtml';
 
 export default function ReceiptScreen() {
@@ -20,7 +20,8 @@ export default function ReceiptScreen() {
     db.getFirstAsync<ReceiptData>(
       `SELECT t.receipt_no AS receiptNo, t.date AS date, t.amount AS amount,
               t.description AS description, m.name AS memberName, m.member_no AS memberNo,
-              (SELECT COALESCE(SUM(CASE WHEN x.type = 'charge' THEN x.amount ELSE -x.amount END), 0)
+              t.cancelled AS cancelled,
+              (SELECT COALESCE(SUM(${signedAmountSql('x')}), 0)
                  FROM transactions x
                 WHERE x.member_id = t.member_id
                   AND (x.date < t.date OR (x.date = t.date AND x.id <= t.id))) AS balanceAfter
@@ -78,6 +79,7 @@ export default function ReceiptScreen() {
       <Stack.Screen options={{ title: `Απόδειξη #${data.receiptNo}` }} />
 
       <View style={styles.paper}>
+        {data.cancelled ? <Text style={styles.cancelled}>ΑΚΥΡΩΜΕΝΗ</Text> : null}
         <Text style={styles.club}>{CLUB.name}</Text>
         {CLUB.address ? <Text style={styles.clubSub}>{CLUB.address}</Text> : null}
 
@@ -97,7 +99,7 @@ export default function ReceiptScreen() {
 
       <Pressable style={styles.button} onPress={exportPdf} disabled={busy}>
         <Text style={styles.buttonText}>
-          {busy ? 'Δημιουργία...' : Platform.OS === 'web' ? '🖨️ Εκτύπωση / PDF' : '📤 PDF / Αποστολή'}
+          {busy ? 'Δημιουργία...' : Platform.OS === 'web' ? 'Εκτύπωση / PDF' : 'PDF / Αποστολή'}
         </Text>
       </Pressable>
     </ScrollView>
@@ -117,6 +119,18 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
   loading: { textAlign: 'center', color: '#777', marginTop: 32 },
   paper: { backgroundColor: 'white', borderRadius: 8, padding: 20, borderWidth: 2, borderColor: '#0d47a1' },
+  cancelled: {
+    color: '#c62828',
+    fontSize: 22,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    borderWidth: 2,
+    borderColor: '#c62828',
+    borderRadius: 6,
+    paddingVertical: 4,
+    marginBottom: 12,
+    letterSpacing: 2,
+  },
   club: { fontSize: 17, fontWeight: 'bold', color: '#0d47a1', textAlign: 'center' },
   clubSub: { fontSize: 12, color: '#666', textAlign: 'center', marginTop: 2 },
   title: { fontSize: 16, fontWeight: 'bold', textAlign: 'center', marginTop: 18, letterSpacing: 1 },

@@ -9,6 +9,7 @@ export type ReceiptData = {
   memberName: string;
   memberNo: string | null;
   balanceAfter: number; // member's balance after this payment
+  cancelled: number; // 1 = the payment was cancelled
 };
 
 // Protects against names containing < > & that would break the HTML
@@ -51,10 +52,13 @@ export function receiptHtml(d: ReceiptData) {
   .sign { display: flex; justify-content: space-between; margin-top: 56px; font-size: 13px; }
   .sign div { text-align: center; width: 40%; border-top: 1px solid #333; padding-top: 4px; }
   .note { margin-top: 24px; font-size: 10px; color: #888; text-align: center; }
+  .cancelled { text-align: center; color: #c62828; border: 3px solid #c62828; border-radius: 6px;
+    font-size: 26px; font-weight: bold; letter-spacing: 4px; padding: 6px; margin-bottom: 16px; }
 </style>
 </head>
 <body>
   <div class="box">
+    ${d.cancelled ? '<div class="cancelled">ΑΚΥΡΩΜΕΝΗ</div>' : ''}
     <div class="club">
       <h1>${esc(CLUB.name)}</h1>
       ${clubLines}

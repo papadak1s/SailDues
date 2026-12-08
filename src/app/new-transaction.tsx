@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import RadioCircle from '../components/RadioCircle';
 import { euro, grToISO, Plan, todayGR } from '../db/database';
 import { useAuth } from '../lib/auth';
 import { amountChars, LIMITS, parseAmount } from '../lib/validation';
@@ -110,7 +111,7 @@ export default function NewTransactionScreen() {
               style={choice === p.id ? styles.optionSelected : styles.option}
               onPress={() => choose(p.id)}
             >
-              <Text style={styles.radio}>{choice === p.id ? '◉' : '○'}</Text>
+              <RadioCircle selected={choice === p.id} />
               <Text style={styles.optionName}>{p.name}</Text>
               <Text style={styles.optionPrice}>{euro(p.price)}</Text>
             </Pressable>
@@ -119,7 +120,7 @@ export default function NewTransactionScreen() {
             style={choice === CUSTOM ? styles.optionSelected : styles.option}
             onPress={() => choose(CUSTOM)}
           >
-            <Text style={styles.radio}>{choice === CUSTOM ? '◉' : '○'}</Text>
+            <RadioCircle selected={choice === CUSTOM} />
             <Text style={styles.optionName}>Έκτακτη χρέωση (άλλο ποσό)</Text>
           </Pressable>
         </>
@@ -189,7 +190,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 14, color: '#444', marginBottom: 4, marginTop: 12 },
   option,
   optionSelected: { ...option, borderColor: '#0d47a1', backgroundColor: '#e3f2fd' },
-  radio: { fontSize: 18, color: '#0d47a1', marginRight: 10 },
   optionName: { flex: 1, fontSize: 15 },
   optionPrice: { fontSize: 16, fontWeight: 'bold' },
   input: { backgroundColor: 'white', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#ddd' },

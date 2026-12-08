@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { useSQLiteContext } from 'expo-sqlite';
 import { createContext, ReactNode, useContext, useState } from 'react';
+import { DEFAULT_PASSWORD_HASH } from '../db/database';
 
 export type Admin = { id: number; username: string };
 
@@ -8,6 +9,8 @@ type AuthContextValue = {
   admin: Admin | null; // null = nobody logged in
   login: (username: string, password: string) => Promise<boolean>;
   verifyPassword: (password: string) => Promise<boolean>;
+  changePassword: (current: string, next: string) => Promise<boolean>;
+  usesDefaultPassword: () => Promise<boolean>;
   logout: () => void;
 };
 
@@ -46,11 +49,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return hash === row.password_hash;
   }
 
+  // Sets a new password, with a new random salt. Returns false if the current password is wrong.
+  async function changePassword(current: string, next: string) {
+    if (!admin || !(await verifyPassword(current))) return false;
+    const salt = Crypto.randomUUID();
+    const hash = await hashPassword(next, salt);
+    await db.runAsync('UPDATE admins SET password_hash = ?, salt = ? WHERE id = ?', hash, salt, admin.id);
+    return true;
+  }
+
+  // True while the admin still has the public demo password
+  async function usesDefaultPassword() {
+    if (!admin) return false;
+    const row = await db.getFirstAsync<{ password_hash: string }>(
+      'SELECT password_hash FROM admins WHERE id = ?',
+      admin.id
+    );
+    return row?.password_hash === DEFAULT_PASSWORD_HASH;
+  }
+
   function logout() {
     setAdmin(null);
   }
 
-  return <AuthContext.Provider value={{ admin, login, verifyPassword, logout }}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={{ admin, login, verifyPassword, changePassword, usesDefaultPassword, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

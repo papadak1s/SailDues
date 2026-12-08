@@ -1,56 +1,109 @@
-# Welcome to your Expo app 👋
+# SailDues
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Member dues and receipts app for a sailing club. It keeps the member list, every charge and
+payment, each member's balance, and issues numbered PDF receipts. Runs on Android, iOS and in the
+browser from one Expo / React Native codebase, with all data stored locally on the device (SQLite).
 
-## Get started
+Εφαρμογή διαχείρισης συνδρομών και αποδείξεων για ιστιοπλοϊκό όμιλο.
 
-1. Install dependencies
+## Demo login (for testers)
 
-   ```bash
-   npm install
-   ```
+| Username           | Password             |
+| ------------------ | -------------------- |
+| `IstoploikosAdmin` | `IstoploikosKwdikos` |
 
-2. Start the app
+These credentials are public on purpose so anyone can try the demo. While the default password is
+in use the app shows a warning in Settings. **For real use, change it right away** from
+Ρυθμίσεις > Αλλαγή κωδικού.
 
-   ```bash
-   npx expo start
-   ```
+The club details on receipts (`src/config/club.ts`) are fictional demo values.
 
-In the output, you'll find options to open the app in a
+## Features
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- Single administrator login with salted SHA-256 password hash, lockout after failed attempts,
+  and in-app password change
+- Members: add, edit, deactivate / reactivate, search by name or member number
+- Filters: active members, debtors, inactive members, with the total amount owed
+- Charges from fixed plans (1 month, 3 months, annual) with editable prices, or a custom amount
+- Bulk charge of all active members (e.g. the annual fee) in one step
+- Payments with automatically numbered PDF receipts (print or share)
+- Cancelling a transaction instead of deleting it, so receipt numbering stays intact
+- Call / SMS reminder / email buttons on each member
+- Backup to a JSON file and restore from it
+- CSV export of members and transactions that opens correctly in Greek Excel
+- Input validation (names, email, phone, amounts, dates) with unit tests
+- Destructive actions confirmed with the admin password
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Tech stack
 
-## Get a fresh project
+- Expo SDK 58, React Native, TypeScript
+- Expo Router (file-based navigation, protected routes)
+- expo-sqlite with versioned migrations
+- expo-crypto, expo-print, expo-sharing, expo-file-system, expo-document-picker
+- Jest with jest-expo
+- EAS Build for the Android APK
 
-When you're ready, run:
+## Run locally
+
+Requires Node.js LTS.
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Scan the QR code with Expo Go on your phone, or press `w` to open it in the browser.
 
-### Other setup steps
+Note for the web version: the database lives in the browser (OPFS), so only one tab can have the
+app open at a time.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Tests and checks
 
-## Learn more
+```bash
+npm test            # unit tests (validation, dates, CSV, backup parsing)
+npx tsc --noEmit    # type check
+npx expo lint       # lint
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+## Build an Android APK
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Needs a free Expo account.
 
-## Join the community
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview
+```
 
-Join our community of developers creating universal apps.
+When the build finishes, EAS gives a link to download the `.apk` and install it on a phone.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Publish the web demo
+
+```bash
+npx expo export -p web
+```
+
+This creates a static site in `dist/`. Upload that folder to a static host such as Netlify
+(drag and drop at app.netlify.com/drop). The files in `public/` are copied into `dist/`:
+
+- `_headers` sets the cross-origin headers the in-browser SQLite database needs
+- `_redirects` sends every route to `index.html` so links like `/member/3` work on refresh
+
+Other hosts need the same two headers:
+`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless`.
+
+## Project structure
+
+```
+src/
+  app/          screens (Expo Router routes)
+  components/   shared UI (member form, password confirmation)
+  config/       club details printed on receipts
+  db/           database schema, migrations and helpers
+  lib/          auth, validation, backup, CSV, file helpers, receipt HTML
+    __tests__/  unit tests
+```
+
+## Notes
+
+Built as a learning project with the help of an AI coding assistant (Claude Code). Every feature
+was reviewed and tested by hand.

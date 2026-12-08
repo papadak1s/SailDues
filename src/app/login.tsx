@@ -4,7 +4,7 @@ import { CLUB } from '../config/club';
 import { useAuth } from '../lib/auth';
 import { LIMITS } from '../lib/validation';
 
-const MAX_ATTEMPTS = 5; // wrong passwords in a row before a pause
+const MAX_ATTEMPTS = 3; // wrong passwords in a row before a pause
 const LOCK_SECONDS = 30;
 
 export default function LoginScreen() {

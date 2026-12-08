@@ -4,10 +4,25 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MEMBERS_WITH_BALANCE_SQL, MemberWithBalance, euro } from '../db/database';
 
+type Filter = 'active' | 'debtors' | 'inactive';
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: 'active', label: 'Ενεργά' },
+  { key: 'debtors', label: 'Οφειλέτες' },
+  { key: 'inactive', label: 'Ανενεργά' },
+];
+
+const EMPTY_TEXT: Record<Filter, string> = {
+  active: 'Δεν υπάρχουν μέλη ακόμα.',
+  debtors: 'Κανένα μέλος δεν χρωστάει.',
+  inactive: 'Δεν υπάρχουν ανενεργά μέλη.',
+};
+
 export default function MembersScreen() {
   const db = useSQLiteContext();
   const [members, setMembers] = useState<MemberWithBalance[]>([]);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter>('active');
 
   // Reload the list every time this screen is shown
   useFocusEffect(
@@ -16,10 +31,16 @@ export default function MembersScreen() {
     }, [db])
   );
 
-  const filtered = members.filter((m) =>
-    m.name.toLowerCase().includes(search.toLowerCase())
+  const activeMembers = members.filter((m) => m.active === 1);
+  const debtors = activeMembers.filter((m) => m.balance > 0);
+  const totalOwed = debtors.reduce((sum, m) => sum + m.balance, 0);
+
+  const byFilter =
+    filter === 'active' ? activeMembers : filter === 'debtors' ? debtors : members.filter((m) => m.active !== 1);
+  const q = search.trim().toLowerCase();
+  const shown = byFilter.filter(
+    (m) => m.name.toLowerCase().includes(q) || (m.member_no ?? '').toLowerCase().includes(q)
   );
-  const totalOwed = members.reduce((sum, m) => sum + (m.balance > 0 ? m.balance : 0), 0);
 
   return (
     <View style={styles.container}>
@@ -36,25 +57,39 @@ export default function MembersScreen() {
       <View style={styles.summary}>
         <Text style={styles.summaryLabel}>Σύνολο οφειλών</Text>
         <Text style={styles.summaryAmount}>{euro(totalOwed)}</Text>
-        <Text style={styles.summaryLabel}>{members.length} μέλη</Text>
+        <Text style={styles.summaryLabel}>
+          {activeMembers.length} ενεργά μέλη · {debtors.length} χρωστάνε
+        </Text>
+      </View>
+
+      <View style={styles.filters}>
+        {FILTERS.map((f) => (
+          <Pressable
+            key={f.key}
+            style={filter === f.key ? styles.filterSelected : styles.filter}
+            onPress={() => setFilter(f.key)}
+          >
+            <Text style={filter === f.key ? styles.filterTextSelected : styles.filterText}>{f.label}</Text>
+          </Pressable>
+        ))}
       </View>
 
       <TextInput
         style={styles.search}
-        placeholder="Αναζήτηση μέλους..."
+        placeholder="Αναζήτηση με όνομα ή αριθμό μητρώου..."
         value={search}
         onChangeText={setSearch}
       />
 
       <FlatList
-        data={filtered}
+        data={shown}
         keyExtractor={(m) => String(m.id)}
-        ListEmptyComponent={<Text style={styles.empty}>Δεν υπάρχουν μέλη ακόμα.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{q ? 'Κανένα αποτέλεσμα.' : EMPTY_TEXT[filter]}</Text>}
         renderItem={({ item }) => (
           <Link href={{ pathname: '/member/[id]', params: { id: String(item.id) } }} asChild>
-            <Pressable style={styles.row}>
+            <Pressable style={item.active === 1 ? styles.row : styles.rowInactive}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{item.name}</Text>
+                <Text style={item.active === 1 ? styles.name : styles.nameInactive}>{item.name}</Text>
                 {item.member_no ? <Text style={styles.sub}>Α.Μ. {item.member_no}</Text> : null}
               </View>
               <View style={{ alignItems: 'flex-end' }}>
@@ -90,15 +125,40 @@ function balanceLabel(b: number) {
   return 'Εξοφλημένο';
 }
 
+const row = {
+  flexDirection: 'row' as const,
+  backgroundColor: 'white',
+  borderRadius: 8,
+  padding: 14,
+  marginBottom: 8,
+  alignItems: 'center' as const,
+};
+const filter = {
+  flex: 1,
+  borderRadius: 20,
+  paddingVertical: 8,
+  alignItems: 'center' as const,
+  borderWidth: 1,
+  borderColor: '#0d47a1',
+  backgroundColor: 'white',
+};
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
   headerLink: { fontSize: 15, color: '#0d47a1', paddingHorizontal: 12 },
   summary: { backgroundColor: '#0d47a1', borderRadius: 12, padding: 16, alignItems: 'center', marginBottom: 12 },
   summaryLabel: { color: '#bbdefb', fontSize: 14 },
   summaryAmount: { color: 'white', fontSize: 28, fontWeight: 'bold', marginVertical: 4 },
+  filters: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  filter,
+  filterSelected: { ...filter, backgroundColor: '#0d47a1' },
+  filterText: { color: '#0d47a1', fontSize: 14, fontWeight: '600' },
+  filterTextSelected: { color: 'white', fontSize: 14, fontWeight: '600' },
   search: { backgroundColor: 'white', borderRadius: 8, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: '#ddd' },
-  row: { flexDirection: 'row', backgroundColor: 'white', borderRadius: 8, padding: 14, marginBottom: 8, alignItems: 'center' },
+  row,
+  rowInactive: { ...row, backgroundColor: '#eeeeee' },
   name: { fontSize: 16, fontWeight: '600' },
+  nameInactive: { fontSize: 16, fontWeight: '600', color: '#888' },
   sub: { fontSize: 12, color: '#777', marginTop: 2 },
   balance: { fontSize: 16, fontWeight: 'bold' },
   chevron: { fontSize: 24, color: '#bbb', marginLeft: 10 },

@@ -80,8 +80,8 @@ export async function initDb(db: SQLiteDatabase) {
         `INSERT INTO admins (username, password_hash, salt) VALUES (?, ?, ?)
          ON CONFLICT(username) DO UPDATE SET password_hash = excluded.password_hash, salt = excluded.salt`,
         ADMIN_USERNAME,
-        '9f1fbe33dbbff493422c5ce7dea3442a03859f646f8bdcec2523a78f696dc3ae',
-        'a31e98d3-0b76-48c5-9a87-de8e693dce51'
+        DEFAULT_PASSWORD_HASH,
+        DEFAULT_PASSWORD_SALT
       );
       const row = await db.getFirstAsync<{ id: number }>('SELECT id FROM admins WHERE username = ?', ADMIN_USERNAME);
       const adminId = row!.id;
@@ -91,25 +91,49 @@ export async function initDb(db: SQLiteDatabase) {
       await db.execAsync('PRAGMA user_version = 3;');
     });
   }
+
+  // Version 4: transactions can be cancelled instead of deleted,
+  // so receipt numbers never have gaps and the history stays complete.
+  if (version < 4) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(`
+        ALTER TABLE transactions ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE transactions ADD COLUMN cancel_reason TEXT;
+        ALTER TABLE transactions ADD COLUMN cancelled_at TEXT;
+        PRAGMA user_version = 4;
+      `);
+    });
+  }
 }
 
+// The one administrator account. The default password is public on purpose
+// (see README) so testers can try the app; the club should change it from
+// "Ρυθμίσεις → Αλλαγή κωδικού" before real use.
 export const ADMIN_USERNAME = 'IstoploikosAdmin';
+export const DEFAULT_PASSWORD_HASH = '9f1fbe33dbbff493422c5ce7dea3442a03859f646f8bdcec2523a78f696dc3ae';
+const DEFAULT_PASSWORD_SALT = 'a31e98d3-0b76-48c5-9a87-de8e693dce51';
+
+// The amount a transaction adds to the balance: + for charges, − for payments, 0 if cancelled.
+// Use it everywhere a balance is calculated. `t` is the alias of the transactions table in the query.
+export function signedAmountSql(t = 't') {
+  return `CASE WHEN ${t}.cancelled = 1 THEN 0 WHEN ${t}.type = 'charge' THEN ${t}.amount ELSE -${t}.amount END`;
+}
 
 export type MemberWithBalance = {
   id: number;
   name: string;
   member_no: string | null;
   phone: string | null;
+  active: number; // 1 = active, 0 = deactivated
   balance: number; // > 0 owes, < 0 credit
 };
 
-// Members with their balance: charges minus payments
+// All members (active and deactivated) with their balance: charges minus payments
 export const MEMBERS_WITH_BALANCE_SQL = `
-  SELECT m.id, m.name, m.member_no, m.phone,
-    COALESCE(SUM(CASE WHEN t.type = 'charge' THEN t.amount ELSE -t.amount END), 0) AS balance
+  SELECT m.id, m.name, m.member_no, m.phone, m.active,
+    COALESCE(SUM(${signedAmountSql('t')}), 0) AS balance
   FROM members m
   LEFT JOIN transactions t ON t.member_id = m.id
-  WHERE m.active = 1
   GROUP BY m.id
   ORDER BY m.name
 `;
@@ -139,6 +163,9 @@ export type Transaction = {
   receipt_no: number | null;
   created_by: number | null; // admin who entered it
   plan_id: string | null; // subscription plan, if it was a plan charge
+  cancelled: number; // 1 = cancelled (does not count in the balance)
+  cancel_reason: string | null;
+  cancelled_at: string | null;
 };
 
 export type Plan = {

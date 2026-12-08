@@ -11,7 +11,7 @@ export const LIMITS = {
   password: 64,
 };
 
-// Name: required, letters only (Greek or Latin), spaces, dot, apostrophe, hyphen. No numbers.
+// Name:
 export function validateName(raw: string): string | null {
   const name = raw.trim();
   if (!name) return 'Το ονοματεπώνυμο είναι υποχρεωτικό.';
@@ -23,28 +23,28 @@ export function validateName(raw: string): string | null {
   return null;
 }
 
-// Email: optional, but if given it must look like name@domain.gr
+// Email:
 export function validateEmail(raw: string): string | null {
   const email = raw.trim();
-  if (!email) return null;
+  if (!email) return 'Το email είναι υποχρεωτικό.';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return 'Μη έγκυρο email. Πρέπει να είναι της μορφής onoma@domain.gr';
   }
   return null;
 }
 
-// Phone: optional, 10–15 digits, may start with +
+// Phone:
 export function validatePhone(raw: string): string | null {
   const phone = raw.replace(/[\s-]/g, '');
-  if (!phone) return null;
+  if (!phone) return 'Το τηλέφωνο είναι υποχρεωτικό';
   if (!/^\+?\d{10,15}$/.test(phone)) return 'Το τηλέφωνο πρέπει να έχει 10 έως 15 ψηφία.';
   return null;
 }
 
-// Member number: optional, letters, numbers and hyphen only
+// Member number:
 export function validateMemberNo(raw: string): string | null {
   const no = raw.trim();
-  if (!no) return null;
+  if (!no) return 'Ο αριθμός μητρώου είναι υποχρεωτικός';
   if (!/^[\p{L}\p{N}-]+$/u.test(no)) return 'Ο αριθμός μητρώου μπορεί να έχει μόνο γράμματα, αριθμούς και παύλα.';
   return null;
 }
@@ -69,4 +69,11 @@ export function amountChars(v: string) {
 // Shows a number in an input box: 12.5 -> "12,50"
 export function amountToInput(n: number) {
   return n.toFixed(2).replace('.', ',');
+}
+
+// New admin password: at least 8 characters, with at least one letter and one number
+export function validateNewPassword(pw: string): string | null {
+  if (pw.length < 8) return 'Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.';
+  if (!/\d/.test(pw) || !/\p{L}/u.test(pw)) return 'Ο νέος κωδικός πρέπει να έχει τουλάχιστον ένα γράμμα και έναν αριθμό.';
+  return null;
 }
