@@ -1,98 +1,97 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Link, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useCallback, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { MEMBERS_WITH_BALANCE_SQL, MemberWithBalance, euro } from '../db/database';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+export default function MembersScreen() {
+  const db = useSQLiteContext();
+  const [members, setMembers] = useState<MemberWithBalance[]>([]);
+  const [search, setSearch] = useState('');
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
+  // Reload the list every time this screen is shown
+  useFocusEffect(
+    useCallback(() => {
+      db.getAllAsync<MemberWithBalance>(MEMBERS_WITH_BALANCE_SQL).then(setMembers);
+    }, [db])
+  );
+
+  const filtered = members.filter((m) =>
+    m.name.toLowerCase().includes(search.toLowerCase())
+  );
+  const totalOwed = members.reduce((sum, m) => sum + (m.balance > 0 ? m.balance : 0), 0);
+
   return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
+    <View style={styles.container}>
+      <View style={styles.summary}>
+        <Text style={styles.summaryLabel}>Σύνολο οφειλών</Text>
+        <Text style={styles.summaryAmount}>{euro(totalOwed)}</Text>
+        <Text style={styles.summaryLabel}>{members.length} μέλη</Text>
+      </View>
+
+      <TextInput
+        style={styles.search}
+        placeholder="Αναζήτηση μέλους..."
+        value={search}
+        onChangeText={setSearch}
+      />
+
+      <FlatList
+        data={filtered}
+        keyExtractor={(m) => String(m.id)}
+        ListEmptyComponent={<Text style={styles.empty}>Δεν υπάρχουν μέλη ακόμα.</Text>}
+        renderItem={({ item }) => (
+          <Link href={{ pathname: '/member/[id]', params: { id: String(item.id) } }} asChild>
+            <Pressable style={styles.row}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name}>{item.name}</Text>
+                {item.member_no ? <Text style={styles.sub}>Α.Μ. {item.member_no}</Text> : null}
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={[styles.balance, { color: balanceColor(item.balance) }]}>
+                  {euro(Math.abs(item.balance))}
+                </Text>
+                <Text style={styles.sub}>{balanceLabel(item.balance)}</Text>
+              </View>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          </Link>
+        )}
+      />
+
+      <Link href="/new-member" asChild>
+        <Pressable style={styles.addButton}>
+          <Text style={styles.addButtonText}>+ Νέο μέλος</Text>
+        </Pressable>
+      </Link>
+    </View>
   );
 }
 
-export default function HomeScreen() {
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+function balanceColor(b: number) {
+  if (b > 0) return '#c62828'; // owes: red
+  if (b < 0) return '#2e7d32'; // credit: green
+  return '#757575';
+}
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
-  );
+function balanceLabel(b: number) {
+  if (b > 0) return 'Χρωστάει';
+  if (b < 0) return 'Πίστωση';
+  return 'Εξοφλημένο';
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
-  },
+  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
+  summary: { backgroundColor: '#0d47a1', borderRadius: 12, padding: 16, alignItems: 'center', marginBottom: 12 },
+  summaryLabel: { color: '#bbdefb', fontSize: 14 },
+  summaryAmount: { color: 'white', fontSize: 28, fontWeight: 'bold', marginVertical: 4 },
+  search: { backgroundColor: 'white', borderRadius: 8, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: '#ddd' },
+  row: { flexDirection: 'row', backgroundColor: 'white', borderRadius: 8, padding: 14, marginBottom: 8, alignItems: 'center' },
+  name: { fontSize: 16, fontWeight: '600' },
+  sub: { fontSize: 12, color: '#777', marginTop: 2 },
+  balance: { fontSize: 16, fontWeight: 'bold' },
+  chevron: { fontSize: 24, color: '#bbb', marginLeft: 10 },
+  empty: { textAlign: 'center', color: '#777', marginTop: 32 },
+  addButton: { backgroundColor: '#0d47a1', borderRadius: 10, padding: 16, alignItems: 'center', marginTop: 8 },
+  addButtonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
 });

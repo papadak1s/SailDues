@@ -1,18 +1,17 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { Stack } from 'expo-router';
+import { SQLiteProvider } from 'expo-sqlite';
+import { initDb } from '../db/database';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <SQLiteProvider databaseName="omilos.db" onInit={initDb}>
+      <Stack>
+        <Stack.Screen name="index" options={{ title: 'Μέλη Ομίλου' }} />
+        <Stack.Screen name="new-member" options={{ title: 'Νέο μέλος' }} />
+        <Stack.Screen name="member/[id]" options={{ title: 'Καρτέλα μέλους' }} />
+        <Stack.Screen name="new-transaction" options={{ title: 'Νέα κίνηση' }} />
+         <Stack.Screen name="receipt/[id]" options={{ title: 'Απόδειξη' }} />
+      </Stack>
+    </SQLiteProvider>
   );
 }
