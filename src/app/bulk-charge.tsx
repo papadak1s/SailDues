@@ -1,18 +1,26 @@
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import PasswordConfirm from '../components/PasswordConfirm';
-import RadioCircle from '../components/RadioCircle';
+import Banner from '../components/ui/Banner';
+import { OptionRow, SectionTitle } from '../components/ui/bits';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import DateField from '../components/ui/DateField';
+import Screen from '../components/ui/Screen';
+import TextField from '../components/ui/TextField';
+import { useToast } from '../components/ui/Toast';
 import { euro, grToISO, Plan, todayGR } from '../db/database';
 import { useAuth } from '../lib/auth';
 import { amountChars, LIMITS, parseAmount } from '../lib/validation';
+import { spacing, type } from '../theme';
 
 const CUSTOM = 'custom';
 
 export default function BulkChargeScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const toast = useToast();
   const { admin } = useAuth();
 
   const [count, setCount] = useState(0);
@@ -91,31 +99,26 @@ export default function BulkChargeScreen() {
       admin?.id ?? null,
       selectedPlan?.id ?? null
     );
+    toast(`Χρεώθηκαν ${count} μέλη, σύνολο ${euro(count * confirm.value)}`);
     router.dismissTo('/'); // back to the member list
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.info}>Η χρέωση θα περαστεί σε {count} ενεργά μέλη.</Text>
+    <Screen>
+      <Banner tone="info">{`Η χρέωση θα περαστεί σε ${count} ${count === 1 ? 'ενεργό μέλος' : 'ενεργά μέλη'}.`}</Banner>
 
-      <Text style={styles.label}>Είδος χρέωσης</Text>
+      <SectionTitle>Είδος χρέωσης</SectionTitle>
       {plans.map((p) => (
-        <Pressable key={p.id} style={choice === p.id ? styles.optionSelected : styles.option} onPress={() => choose(p.id)}>
-          <RadioCircle selected={choice === p.id} />
-          <Text style={styles.optionName}>{p.name}</Text>
-          <Text style={styles.optionPrice}>{euro(p.price)}</Text>
-        </Pressable>
+        <OptionRow key={p.id} label={p.name} right={euro(p.price)} selected={choice === p.id} onPress={() => choose(p.id)} />
       ))}
-      <Pressable style={choice === CUSTOM ? styles.optionSelected : styles.option} onPress={() => choose(CUSTOM)}>
-        <RadioCircle selected={choice === CUSTOM} />
-        <Text style={styles.optionName}>Άλλο ποσό</Text>
-      </Pressable>
+      <OptionRow label="Άλλο ποσό" selected={choice === CUSTOM} onPress={() => choose(CUSTOM)} />
 
-      {selectedPlan ? null : (
-        <>
-          <Text style={styles.label}>Ποσό ανά μέλος (€) *</Text>
-          <TextInput
-            style={[styles.input, styles.amountInput]}
+      <SectionTitle>Στοιχεία</SectionTitle>
+      <Card>
+        {selectedPlan ? null : (
+          <TextField
+            label="Ποσό ανά μέλος (€)"
+            required
             value={amount}
             onChangeText={(v) => {
               setAmount(amountChars(v));
@@ -124,33 +127,30 @@ export default function BulkChargeScreen() {
             keyboardType="decimal-pad"
             placeholder="0,00"
             maxLength={LIMITS.amount}
+            inputStyle={{ ...type.amount, fontSize: 26 }}
+            containerStyle={{ marginTop: 0 }}
           />
-        </>
-      )}
+        )}
+        <DateField
+          value={date}
+          onChange={(v) => {
+            setDate(v);
+            setConfirm(null);
+          }}
+        />
+        <TextField
+          label="Αιτιολογία"
+          required
+          value={description}
+          onChangeText={(v) => {
+            setDescription(v);
+            setConfirm(null);
+          }}
+          maxLength={LIMITS.description}
+        />
+      </Card>
 
-      <Text style={styles.label}>Ημερομηνία (ΗΗ/ΜΜ/ΕΕΕΕ)</Text>
-      <TextInput
-        style={styles.input}
-        value={date}
-        onChangeText={(v) => {
-          setDate(v);
-          setConfirm(null);
-        }}
-        maxLength={10}
-      />
-
-      <Text style={styles.label}>Αιτιολογία *</Text>
-      <TextInput
-        style={styles.input}
-        value={description}
-        onChangeText={(v) => {
-          setDescription(v);
-          setConfirm(null);
-        }}
-        maxLength={LIMITS.description}
-      />
-
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{error}</Banner> : null}
 
       {confirm ? (
         <PasswordConfirm
@@ -162,38 +162,8 @@ export default function BulkChargeScreen() {
           onCancel={() => setConfirm(null)}
         />
       ) : (
-        <Pressable style={styles.button} onPress={check}>
-          <Text style={styles.buttonText}>Συνέχεια</Text>
-        </Pressable>
+        <Button title="Συνέχεια" icon="chevron" onPress={check} style={{ marginTop: spacing.xl }} />
       )}
-
-      <View style={{ height: 32 }} />
-    </ScrollView>
+    </Screen>
   );
 }
-
-const option = {
-  flexDirection: 'row' as const,
-  alignItems: 'center' as const,
-  backgroundColor: 'white',
-  borderRadius: 10,
-  padding: 14,
-  marginBottom: 8,
-  borderWidth: 2,
-  borderColor: '#e0e0e0',
-};
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
-  info: { backgroundColor: '#e3f2fd', color: '#0d47a1', padding: 12, borderRadius: 8, fontSize: 14 },
-  label: { fontSize: 14, color: '#444', marginBottom: 4, marginTop: 12 },
-  option,
-  optionSelected: { ...option, borderColor: '#0d47a1', backgroundColor: '#e3f2fd' },
-  optionName: { flex: 1, fontSize: 15 },
-  optionPrice: { fontSize: 16, fontWeight: 'bold' },
-  input: { backgroundColor: 'white', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#ddd' },
-  amountInput: { fontSize: 24, fontWeight: 'bold' },
-  error: { color: '#c62828', marginTop: 12 },
-  button: { backgroundColor: '#0d47a1', borderRadius: 10, padding: 16, alignItems: 'center', marginTop: 24 },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-});

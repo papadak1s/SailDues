@@ -1,12 +1,18 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Text } from 'react-native';
 import PasswordConfirm from '../components/PasswordConfirm';
+import Banner from '../components/ui/Banner';
+import { SectionTitle } from '../components/ui/bits';
+import ListRow from '../components/ui/ListRow';
+import Screen from '../components/ui/Screen';
+import { useToast } from '../components/ui/Toast';
 import { grToISO, isoToGR, MEMBERS_WITH_BALANCE_SQL, MemberWithBalance, todayGR } from '../db/database';
 import { useAuth } from '../lib/auth';
 import { Backup, buildBackup, parseBackup, restoreBackup } from '../lib/backup';
 import { toCsv } from '../lib/csv';
 import { pickTextFile, saveTextFile } from '../lib/files';
+import { makeStyles, spacing, type } from '../theme';
 
 type TransactionExportRow = {
   date: string;
@@ -23,18 +29,19 @@ type TransactionExportRow = {
 export default function DataScreen() {
   const db = useSQLiteContext();
   const { logout } = useAuth();
-  const [message, setMessage] = useState('');
+  const toast = useToast();
+  const styles = useStyles();
   const [error, setError] = useState('');
   const [pending, setPending] = useState<Backup | null>(null); // backup waiting for confirmation
 
   const today = grToISO(todayGR());
 
-  // Runs an action and shows its result or error
+  // Runs an action and shows its result as a toast, or the error in a red box
   async function run(action: () => Promise<string>) {
-    setMessage('');
     setError('');
     try {
-      setMessage(await action());
+      const msg = await action();
+      if (msg) toast(msg);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -44,7 +51,7 @@ export default function DataScreen() {
     run(async () => {
       const b = await buildBackup(db);
       await saveTextFile(`saildues-backup-${today}.json`, JSON.stringify(b, null, 2), 'application/json');
-      return `Το αντίγραφο δημιουργήθηκε: ${b.members.length} μέλη, ${b.transactions.length} κινήσεις.`;
+      return `Αντίγραφο: ${b.members.length} μέλη, ${b.transactions.length} κινήσεις`;
     });
 
   const pickBackup = () =>
@@ -73,7 +80,7 @@ export default function DataScreen() {
         rows.map((m) => [m.member_no, m.name, m.phone, m.email, m.active ? 'Ενεργό' : 'Ανενεργό', m.balance])
       );
       await saveTextFile(`saildues-meli-${today}.csv`, csv, 'text/csv');
-      return `Εξήχθησαν ${rows.length} μέλη.`;
+      return `Εξήχθησαν ${rows.length} μέλη`;
     });
 
   const exportTransactions = () =>
@@ -101,22 +108,18 @@ export default function DataScreen() {
         ])
       );
       await saveTextFile(`saildues-kiniseis-${today}.csv`, csv, 'text/csv');
-      return `Εξήχθησαν ${rows.length} κινήσεις.`;
+      return `Εξήχθησαν ${rows.length} κινήσεις`;
     });
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.section}>Αντίγραφο ασφαλείας</Text>
+    <Screen>
+      <SectionTitle>Αντίγραφο ασφαλείας</SectionTitle>
       <Text style={styles.help}>
-        Όλα τα δεδομένα είναι αποθηκευμένα μόνο σε αυτή τη συσκευή. Κάνε τακτικά αντίγραφο και στείλε το
-        στον εαυτό σου (email, Drive). Αν χαθεί η συσκευή, τα δεδομένα επανέρχονται από αυτό το αρχείο.
+        Όλα τα δεδομένα είναι αποθηκευμένα μόνο σε αυτή τη συσκευή. Κάνε τακτικά αντίγραφο και στείλε το στον εαυτό
+        σου (email, Drive). Αν χαθεί η συσκευή, τα δεδομένα επανέρχονται από αυτό το αρχείο.
       </Text>
-      <Pressable style={styles.button} onPress={exportBackup}>
-        <Text style={styles.buttonText}>Δημιουργία αντιγράφου</Text>
-      </Pressable>
-      <Pressable style={styles.buttonOutline} onPress={pickBackup}>
-        <Text style={styles.buttonOutlineText}>Επαναφορά από αρχείο</Text>
-      </Pressable>
+      <ListRow icon="backup" title="Δημιουργία αντιγράφου" subtitle="Αποθήκευση όλων σε αρχείο JSON" onPress={exportBackup} />
+      <ListRow icon="restore" title="Επαναφορά από αρχείο" subtitle="Αντικαθιστά τα τωρινά δεδομένα" onPress={pickBackup} />
 
       {pending ? (
         <PasswordConfirm
@@ -129,29 +132,16 @@ export default function DataScreen() {
         />
       ) : null}
 
-      <Text style={styles.section}>Εξαγωγή σε Excel</Text>
+      <SectionTitle>Εξαγωγή σε Excel</SectionTitle>
       <Text style={styles.help}>Αρχεία CSV που ανοίγουν στο Excel, π.χ. για τη γενική συνέλευση.</Text>
-      <Pressable style={styles.buttonOutline} onPress={exportMembers}>
-        <Text style={styles.buttonOutlineText}>Μέλη και υπόλοιπα</Text>
-      </Pressable>
-      <Pressable style={styles.buttonOutline} onPress={exportTransactions}>
-        <Text style={styles.buttonOutlineText}>Όλες οι κινήσεις</Text>
-      </Pressable>
+      <ListRow icon="table" title="Μέλη και υπόλοιπα" subtitle="Ένα μέλος ανά γραμμή" onPress={exportMembers} />
+      <ListRow icon="table" title="Όλες οι κινήσεις" subtitle="Χρεώσεις, πληρωμές, ακυρώσεις" onPress={exportTransactions} />
 
-      {message ? <Text style={styles.success}>{message}</Text> : null}
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-    </ScrollView>
+      {error ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{error}</Banner> : null}
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
-  section: { fontSize: 16, fontWeight: 'bold', color: '#333', marginTop: 16, marginBottom: 6 },
-  help: { fontSize: 13, color: '#666', marginBottom: 10 },
-  button: { backgroundColor: '#0d47a1', borderRadius: 10, padding: 16, alignItems: 'center', marginBottom: 10 },
-  buttonText: { color: 'white', fontSize: 15, fontWeight: 'bold' },
-  buttonOutline: { borderWidth: 2, borderColor: '#0d47a1', borderRadius: 10, padding: 14, alignItems: 'center', marginBottom: 10 },
-  buttonOutlineText: { color: '#0d47a1', fontSize: 15, fontWeight: 'bold' },
-  success: { color: '#2e7d32', marginTop: 16, fontSize: 14 },
-  error: { color: '#c62828', marginTop: 16, fontSize: 14, marginBottom: 32 },
-});
+const useStyles = makeStyles((c) => ({
+  help: { ...type.caption, color: c.textMuted, marginBottom: spacing.md, lineHeight: 19 },
+}));

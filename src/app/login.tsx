@@ -1,14 +1,20 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import Banner from '../components/ui/Banner';
+import { Logo } from '../components/ui/bits';
+import Button from '../components/ui/Button';
+import TextField from '../components/ui/TextField';
 import { CLUB } from '../config/club';
 import { useAuth } from '../lib/auth';
 import { LIMITS } from '../lib/validation';
+import { makeStyles, radius, spacing, type } from '../theme';
 
 const MAX_ATTEMPTS = 3; // wrong passwords in a row before a pause
 const LOCK_SECONDS = 30;
 
 export default function LoginScreen() {
   const { login } = useAuth();
+  const styles = useStyles();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -46,50 +52,61 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={styles.card}>
-        <Text style={styles.logo}></Text>
-        <Text style={styles.club}>{CLUB.name}</Text>
-        <Text style={styles.title}>Σύνδεση διαχειριστή</Text>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.card}>
+          <Logo size={64} />
+          <Text style={styles.club}>{CLUB.name.trim()}</Text>
 
-        <Text style={styles.label}>Όνομα χρήστη</Text>
-        <TextInput
-          style={styles.input}
-          value={username}
-          onChangeText={setUsername}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={LIMITS.username}
-        />
+          <Text style={styles.title}>Σύνδεση διαχειριστή</Text>
 
-        <Text style={styles.label}>Κωδικός</Text>
-        <TextInput
-          style={styles.input}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          maxLength={LIMITS.password}
-          onSubmitEditing={onLogin}
-        />
+          <TextField
+            label="Όνομα χρήστη"
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            maxLength={LIMITS.username}
+          />
+          <TextField
+            label="Κωδικός"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="password"
+            maxLength={LIMITS.password}
+            onSubmitEditing={onLogin}
+          />
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+          {error ? <Banner tone="danger" style={styles.error}>{error}</Banner> : null}
 
-        <Pressable style={styles.button} onPress={onLogin} disabled={busy}>
-          <Text style={styles.buttonText}>{busy ? 'Περίμενε...' : 'Σύνδεση'}</Text>
-        </Pressable>
-      </View>
+          <Button title="Σύνδεση" icon="lock" onPress={onLogin} loading={busy} style={styles.button} />
+        </View>
+        <Text style={styles.footer}>Διαχείριση συνδρομών και αποδείξεων</Text>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0d47a1', justifyContent: 'center', padding: 16 },
-  card: { backgroundColor: 'white', borderRadius: 16, padding: 24, width: '100%', maxWidth: 420, alignSelf: 'center' },
-  logo: { fontSize: 44, textAlign: 'center' },
-  club: { fontSize: 16, fontWeight: 'bold', color: '#0d47a1', textAlign: 'center', marginTop: 4 },
-  title: { fontSize: 20, fontWeight: 'bold', textAlign: 'center', marginTop: 12, marginBottom: 4 },
-  label: { fontSize: 14, color: '#444', marginBottom: 4, marginTop: 12 },
-  input: { backgroundColor: '#f4f6f8', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#ddd' },
-  error: { color: '#c62828', marginTop: 12 },
-  button: { backgroundColor: '#0d47a1', borderRadius: 10, padding: 16, alignItems: 'center', marginTop: 20 },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-});
+const useStyles = makeStyles((c) => ({
+  container: { flex: 1, backgroundColor: c.hero },
+  scroll: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
+  card: {
+    backgroundColor: c.surface,
+    borderRadius: radius.lg + 4,
+    padding: spacing.xl,
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  club: { ...type.caption, color: c.textMuted, textAlign: 'center', marginTop: spacing.xs, letterSpacing: 0.4 },
+  title: { ...type.heading, color: c.text, textAlign: 'center', marginTop: spacing.xl, marginBottom: spacing.xs },
+  error: { marginTop: spacing.lg },
+  button: { marginTop: spacing.xl },
+  footer: { ...type.caption, color: c.onHeroMuted, textAlign: 'center', marginTop: spacing.lg },
+}));

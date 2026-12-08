@@ -1,15 +1,26 @@
-import { Link, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import PasswordConfirm from '../../components/PasswordConfirm';
+import Banner from '../../components/ui/Banner';
+import { InfoRow } from '../../components/ui/bits';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import Loading from '../../components/ui/Loading';
+import Screen from '../../components/ui/Screen';
+import { useToast } from '../../components/ui/Toast';
 import { euro, grToISO, isoToGR, todayGR, Transaction } from '../../db/database';
+import { makeStyles, spacing, type } from '../../theme';
 
 type Row = Transaction & { member_name: string; created_by_name: string | null; plan_name: string | null };
 
 export default function TransactionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
+  const router = useRouter();
+  const toast = useToast();
+  const styles = useStyles();
   const [t, setT] = useState<Row | null>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -33,7 +44,7 @@ export default function TransactionScreen() {
     }, [load])
   );
 
-  if (!t) return <Text style={styles.loading}>Φόρτωση...</Text>;
+  if (!t) return <Loading />;
 
   const isCharge = t.type === 'charge';
   const cancelled = t.cancelled === 1;
@@ -47,41 +58,42 @@ export default function TransactionScreen() {
       t!.id
     );
     setConfirming(false);
+    toast('Η κίνηση ακυρώθηκε');
     await load();
   }
 
   return (
-    <ScrollView style={styles.container}>
+    <Screen>
       <Stack.Screen options={{ title: isCharge ? 'Χρέωση' : 'Πληρωμή' }} />
 
       {cancelled ? (
-        <View style={styles.cancelledBox}>
-          <Text style={styles.cancelledTitle}>ΑΚΥΡΩΜΕΝΗ ΚΙΝΗΣΗ</Text>
-          <Text style={styles.cancelledText}>
-            Ακυρώθηκε στις {t.cancelled_at ? isoToGR(t.cancelled_at) : '-'}. Λόγος: {t.cancel_reason || '-'}
-          </Text>
-          <Text style={styles.cancelledText}>Δεν μετράει στο υπόλοιπο του μέλους.</Text>
-        </View>
+        <Banner tone="danger" title="Ακυρωμένη κίνηση" style={styles.banner}>
+          {`Ακυρώθηκε στις ${t.cancelled_at ? isoToGR(t.cancelled_at) : '-'}. Λόγος: ${t.cancel_reason || '-'}\nΔεν μετράει στο υπόλοιπο του μέλους.`}
+        </Banner>
       ) : null}
 
-      <View style={styles.card}>
-        <Text style={isCharge ? styles.amountCharge : styles.amountPayment}>
+      <Card>
+        <Text style={[styles.amount, isCharge ? styles.charge : styles.payment, cancelled && styles.cancelled]}>
           {isCharge ? '+' : '−'} {euro(t.amount)}
         </Text>
-        <Field label="Μέλος" value={t.member_name} />
-        <Field label="Είδος" value={isCharge ? (t.plan_name ? `Χρέωση · ${t.plan_name}` : 'Έκτακτη χρέωση') : 'Πληρωμή'} />
-        <Field label="Ημερομηνία" value={isoToGR(t.date)} />
-        <Field label="Αιτιολογία" value={t.description || '-'} />
-        {t.receipt_no ? <Field label="Απόδειξη" value={`#${t.receipt_no}`} /> : null}
-        <Field label="Καταχωρήθηκε από" value={t.created_by_name || '-'} />
-      </View>
+        <InfoRow label="Μέλος" value={t.member_name} strong />
+        <InfoRow
+          label="Είδος"
+          value={isCharge ? (t.plan_name ? `Χρέωση · ${t.plan_name}` : 'Έκτακτη χρέωση') : 'Πληρωμή'}
+        />
+        <InfoRow label="Ημερομηνία" value={isoToGR(t.date)} />
+        <InfoRow label="Αιτιολογία" value={t.description || '-'} />
+        {t.receipt_no ? <InfoRow label="Απόδειξη" value={`#${t.receipt_no}`} /> : null}
+        <InfoRow label="Καταχωρήθηκε από" value={t.created_by_name || '-'} />
+      </Card>
 
       {!isCharge ? (
-        <Link href={{ pathname: '/receipt/[id]', params: { id: String(t.id) } }} asChild>
-          <Pressable style={styles.button}>
-            <Text style={styles.buttonText}>Προβολή απόδειξης</Text>
-          </Pressable>
-        </Link>
+        <Button
+          title="Προβολή απόδειξης"
+          icon="receipt"
+          onPress={() => router.push({ pathname: '/receipt/[id]', params: { id: String(t.id) } })}
+          style={styles.button}
+        />
       ) : null}
 
       {!cancelled ? (
@@ -96,42 +108,24 @@ export default function TransactionScreen() {
             onCancel={() => setConfirming(false)}
           />
         ) : (
-          <Pressable style={styles.cancelButton} onPress={() => setConfirming(true)}>
-            <Text style={styles.cancelButtonText}>Ακύρωση κίνησης</Text>
-          </Pressable>
+          <Button
+            title="Ακύρωση κίνησης"
+            icon="cancel"
+            variant="outlineDanger"
+            onPress={() => setConfirming(true)}
+            style={styles.button}
+          />
         )
       ) : null}
-
-      <View style={{ height: 32 }} />
-    </ScrollView>
+    </Screen>
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text style={styles.fieldValue}>{value}</Text>
-    </View>
-  );
-}
-
-const amount = { fontSize: 32, fontWeight: 'bold' as const, textAlign: 'center' as const, marginBottom: 12 };
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
-  loading: { textAlign: 'center', color: '#777', marginTop: 32 },
-  cancelledBox: { backgroundColor: '#ffebee', borderRadius: 10, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: '#ef9a9a' },
-  cancelledTitle: { fontSize: 15, fontWeight: 'bold', color: '#c62828', marginBottom: 4 },
-  cancelledText: { fontSize: 13, color: '#333' },
-  card: { backgroundColor: 'white', borderRadius: 12, padding: 16 },
-  amountCharge: { ...amount, color: '#c62828' },
-  amountPayment: { ...amount, color: '#2e7d32' },
-  field: { flexDirection: 'row', paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#eee' },
-  fieldLabel: { width: 130, color: '#666', fontSize: 14 },
-  fieldValue: { flex: 1, fontSize: 14 },
-  button: { backgroundColor: '#0d47a1', borderRadius: 10, padding: 16, alignItems: 'center', marginTop: 16 },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-  cancelButton: { borderWidth: 2, borderColor: '#c62828', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 16 },
-  cancelButtonText: { color: '#c62828', fontSize: 15, fontWeight: 'bold' },
-});
+const useStyles = makeStyles((c) => ({
+  banner: { marginBottom: spacing.lg },
+  amount: { ...type.amount, fontSize: 34, textAlign: 'center', marginBottom: spacing.md },
+  charge: { color: c.danger },
+  payment: { color: c.success },
+  cancelled: { color: c.textFaint, textDecorationLine: 'line-through' },
+  button: { marginTop: spacing.lg },
+}));

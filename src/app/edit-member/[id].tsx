@@ -1,21 +1,23 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
 import MemberForm from '../../components/MemberForm';
+import Loading from '../../components/ui/Loading';
+import { useToast } from '../../components/ui/Toast';
 import { Member } from '../../db/database';
 
 export default function EditMemberScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useSQLiteContext();
   const router = useRouter();
+  const toast = useToast();
   const [member, setMember] = useState<Member | null>(null);
 
   useEffect(() => {
     db.getFirstAsync<Member>('SELECT * FROM members WHERE id = ?', Number(id)).then(setMember);
   }, [db, id]);
 
-  if (!member) return <Text style={styles.loading}>Φόρτωση...</Text>;
+  if (!member) return <Loading />;
 
   return (
     <MemberForm
@@ -36,12 +38,9 @@ export default function EditMemberScreen() {
           v.email || null,
           member.id
         );
+        toast('Οι αλλαγές αποθηκεύτηκαν');
         router.back(); // back to the member card
       }}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  loading: { textAlign: 'center', color: '#777', marginTop: 32 },
-});

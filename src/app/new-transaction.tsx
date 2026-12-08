@@ -1,21 +1,31 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import RadioCircle from '../components/RadioCircle';
+import { Pressable, Text, View } from 'react-native';
+import Banner from '../components/ui/Banner';
+import { OptionRow, SectionTitle } from '../components/ui/bits';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import DateField from '../components/ui/DateField';
+import Screen from '../components/ui/Screen';
+import TextField from '../components/ui/TextField';
+import { useToast } from '../components/ui/Toast';
 import { euro, grToISO, Plan, todayGR } from '../db/database';
 import { useAuth } from '../lib/auth';
 import { amountChars, LIMITS, parseAmount } from '../lib/validation';
+import { makeStyles, radius, spacing, type } from '../theme';
 
 const CUSTOM = 'custom';
 const PAYMENT_SUGGESTIONS = ['Εξόφληση', 'Έναντι οφειλής', 'Προκαταβολή'];
 const CUSTOM_SUGGESTIONS = ['Ενοικίαση σκάφους', 'Θέση ελλιμενισμού', 'Μαθήματα ιστιοπλοΐας'];
 
 export default function NewTransactionScreen() {
-  const { memberId, type } = useLocalSearchParams<{ memberId: string; type: string }>();
-  const isCharge = type === 'charge';
+  const { memberId, type: kind } = useLocalSearchParams<{ memberId: string; type: string }>();
+  const isCharge = kind === 'charge';
   const db = useSQLiteContext();
   const router = useRouter();
+  const toast = useToast();
+  const styles = useStyles();
   const { admin } = useAuth();
 
   const [plans, setPlans] = useState<Plan[]>([]);
@@ -24,6 +34,7 @@ export default function NewTransactionScreen() {
   const [date, setDate] = useState(todayGR());
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
   // Charges: load the subscription plans and pre-select the first one
   useEffect(() => {
@@ -72,132 +83,109 @@ export default function NewTransactionScreen() {
       return;
     }
 
-    // Payments get the next receipt number
-    let receiptNo: number | null = null;
-    if (!isCharge) {
-      const row = await db.getFirstAsync<{ next: number }>(
-        'SELECT COALESCE(MAX(receipt_no), 0) + 1 AS next FROM transactions'
-      );
-      receiptNo = row?.next ?? 1;
-    }
+    setBusy(true);
+    try {
+      // Payments get the next receipt number
+      let receiptNo: number | null = null;
+      if (!isCharge) {
+        const row = await db.getFirstAsync<{ next: number }>(
+          'SELECT COALESCE(MAX(receipt_no), 0) + 1 AS next FROM transactions'
+        );
+        receiptNo = row?.next ?? 1;
+      }
 
-    await db.runAsync(
-      `INSERT INTO transactions (member_id, type, amount, date, description, receipt_no, created_by, plan_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      Number(memberId),
-      isCharge ? 'charge' : 'payment',
-      value,
-      isoDate,
-      description.trim() || null,
-      receiptNo,
-      admin?.id ?? null,
-      selectedPlan?.id ?? null
-    );
-    router.back();
+      await db.runAsync(
+        `INSERT INTO transactions (member_id, type, amount, date, description, receipt_no, created_by, plan_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        Number(memberId),
+        isCharge ? 'charge' : 'payment',
+        value,
+        isoDate,
+        description.trim() || null,
+        receiptNo,
+        admin?.id ?? null,
+        selectedPlan?.id ?? null
+      );
+      toast(isCharge ? `Χρέωση ${euro(value)} καταχωρήθηκε` : `Πληρωμή ${euro(value)}, απόδειξη #${receiptNo}`);
+      router.back();
+    } finally {
+      setBusy(false);
+    }
   }
 
-  const mainColor = isCharge ? '#c62828' : '#2e7d32';
-
   return (
-    <ScrollView style={styles.container}>
+    <Screen>
       <Stack.Screen options={{ title: isCharge ? 'Νέα χρέωση' : 'Νέα πληρωμή' }} />
 
       {isCharge ? (
         <>
-          <Text style={styles.label}>Είδος χρέωσης</Text>
+          <SectionTitle>Είδος χρέωσης</SectionTitle>
           {plans.map((p) => (
-            <Pressable
-              key={p.id}
-              style={choice === p.id ? styles.optionSelected : styles.option}
-              onPress={() => choose(p.id)}
-            >
-              <RadioCircle selected={choice === p.id} />
-              <Text style={styles.optionName}>{p.name}</Text>
-              <Text style={styles.optionPrice}>{euro(p.price)}</Text>
-            </Pressable>
+            <OptionRow key={p.id} label={p.name} right={euro(p.price)} selected={choice === p.id} onPress={() => choose(p.id)} />
           ))}
-          <Pressable
-            style={choice === CUSTOM ? styles.optionSelected : styles.option}
-            onPress={() => choose(CUSTOM)}
-          >
-            <RadioCircle selected={choice === CUSTOM} />
-            <Text style={styles.optionName}>Έκτακτη χρέωση (άλλο ποσό)</Text>
-          </Pressable>
+          <OptionRow label="Έκτακτη χρέωση (άλλο ποσό)" selected={choice === CUSTOM} onPress={() => choose(CUSTOM)} />
         </>
       ) : null}
 
-      {selectedPlan ? null : (
-        <>
-          <Text style={styles.label}>Ποσό (€) *</Text>
-          <TextInput
-            style={[styles.input, styles.amountInput]}
+      <SectionTitle>Στοιχεία</SectionTitle>
+      <Card>
+        {selectedPlan ? null : (
+          <TextField
+            label="Ποσό (€)"
+            required
             value={amount}
             onChangeText={(v) => setAmount(amountChars(v))}
             keyboardType="decimal-pad"
             placeholder="0,00"
             maxLength={LIMITS.amount}
+            inputStyle={styles.amountInput}
+            containerStyle={styles.first}
           />
-        </>
-      )}
+        )}
 
-      <Text style={styles.label}>Ημερομηνία (ΗΗ/ΜΜ/ΕΕΕΕ)</Text>
-      <TextInput style={styles.input} value={date} onChangeText={setDate} maxLength={10} />
-
-      <Text style={styles.label}>Αιτιολογία{isCharge && !selectedPlan ? ' *' : ''}</Text>
-      <TextInput
-        style={styles.input}
-        value={description}
-        onChangeText={setDescription}
-        maxLength={LIMITS.description}
-      />
-
-      {selectedPlan ? null : (
-        <View style={styles.chips}>
-          {(isCharge ? CUSTOM_SUGGESTIONS : PAYMENT_SUGGESTIONS).map((s) => (
-            <Pressable key={s} style={styles.chip} onPress={() => setDescription(s)}>
-              <Text style={styles.chipText}>{s}</Text>
-            </Pressable>
-          ))}
+        <View style={selectedPlan ? styles.first : undefined}>
+          <DateField value={date} onChange={setDate} />
         </View>
-      )}
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+        <TextField
+          label="Αιτιολογία"
+          required={isCharge && !selectedPlan}
+          value={description}
+          onChangeText={setDescription}
+          maxLength={LIMITS.description}
+        />
 
-      <Pressable style={[styles.button, { backgroundColor: mainColor }]} onPress={save}>
-        <Text style={styles.buttonText}>
-          {isCharge
-            ? `Καταχώρηση χρέωσης${selectedPlan ? ` ${euro(selectedPlan.price)}` : ''}`
-            : 'Καταχώρηση πληρωμής'}
-        </Text>
-      </Pressable>
-    </ScrollView>
+        {selectedPlan ? null : (
+          <View style={styles.chips}>
+            {(isCharge ? CUSTOM_SUGGESTIONS : PAYMENT_SUGGESTIONS).map((s) => (
+              <Pressable key={s} style={styles.chip} onPress={() => setDescription(s)}>
+                <Text style={styles.chipText}>{s}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </Card>
+
+      {error ? <Banner tone="danger" style={styles.error}>{error}</Banner> : null}
+
+      <Button
+        title={isCharge ? `Καταχώρηση χρέωσης${selectedPlan ? ` ${euro(selectedPlan.price)}` : ''}` : 'Καταχώρηση πληρωμής'}
+        icon={isCharge ? 'charge' : 'payment'}
+        variant={isCharge ? 'danger' : 'success'}
+        onPress={save}
+        loading={busy}
+        style={styles.button}
+      />
+    </Screen>
   );
 }
 
-const option = {
-  flexDirection: 'row' as const,
-  alignItems: 'center' as const,
-  backgroundColor: 'white',
-  borderRadius: 10,
-  padding: 14,
-  marginBottom: 8,
-  borderWidth: 2,
-  borderColor: '#e0e0e0',
-};
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
-  label: { fontSize: 14, color: '#444', marginBottom: 4, marginTop: 12 },
-  option,
-  optionSelected: { ...option, borderColor: '#0d47a1', backgroundColor: '#e3f2fd' },
-  optionName: { flex: 1, fontSize: 15 },
-  optionPrice: { fontSize: 16, fontWeight: 'bold' },
-  input: { backgroundColor: 'white', borderRadius: 8, padding: 12, borderWidth: 1, borderColor: '#ddd' },
-  amountInput: { fontSize: 24, fontWeight: 'bold' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: { backgroundColor: '#e3f2fd', borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12 },
-  chipText: { color: '#0d47a1', fontSize: 13 },
-  error: { color: '#c62828', marginTop: 12 },
-  button: { borderRadius: 10, padding: 16, alignItems: 'center', marginTop: 24, marginBottom: 32 },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-});
+const useStyles = makeStyles((c) => ({
+  first: { marginTop: 0 },
+  amountInput: { ...type.amount, fontSize: 26 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  chip: { backgroundColor: c.primarySoft, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.md },
+  chipText: { ...type.caption, color: c.primary, fontWeight: '600' },
+  error: { marginTop: spacing.lg },
+  button: { marginTop: spacing.xl },
+}));

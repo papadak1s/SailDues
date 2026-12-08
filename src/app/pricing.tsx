@@ -1,15 +1,23 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
+import Banner from '../components/ui/Banner';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import Screen from '../components/ui/Screen';
+import { useToast } from '../components/ui/Toast';
 import { euro, Plan } from '../db/database';
 import { amountChars, amountToInput, LIMITS, parseAmount } from '../lib/validation';
+import { makeStyles, radius, spacing, type } from '../theme';
 
 export default function PricingScreen() {
   const db = useSQLiteContext();
+  const toast = useToast();
+  const styles = useStyles();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [prices, setPrices] = useState<Record<string, string>>({}); // what is typed in each box
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     db.getAllAsync<Plan>('SELECT * FROM plans ORDER BY sort').then((rows) => {
@@ -19,7 +27,6 @@ export default function PricingScreen() {
   }, [db]);
 
   async function save() {
-    setMessage('');
     const newErrors: Record<string, string> = {};
     const values: Record<string, number> = {};
     for (const p of plans) {
@@ -30,78 +37,78 @@ export default function PricingScreen() {
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
-    await db.withTransactionAsync(async () => {
-      for (const p of plans) {
-        await db.runAsync('UPDATE plans SET price = ? WHERE id = ?', values[p.id], p.id);
-      }
-    });
-    setPlans(plans.map((p) => ({ ...p, price: values[p.id] })));
-    setMessage('Οι τιμές αποθηκεύτηκαν. Ισχύουν για τις νέες χρεώσεις.');
+    setBusy(true);
+    try {
+      await db.withTransactionAsync(async () => {
+        for (const p of plans) {
+          await db.runAsync('UPDATE plans SET price = ? WHERE id = ?', values[p.id], p.id);
+        }
+      });
+      setPlans(plans.map((p) => ({ ...p, price: values[p.id] })));
+      toast('Οι τιμές αποθηκεύτηκαν');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <ScrollView style={styles.container}>
-      <Text style={styles.help}>
-        Οι τιμές των σταθερών πακέτων συνδρομής. Αν αλλάξεις μια τιμή, οι παλιές χρεώσεις μένουν
-        όπως ήταν· η νέα τιμή ισχύει από την επόμενη χρέωση.
-      </Text>
+    <Screen>
+      <Banner tone="info">
+        Οι τιμές των σταθερών πακέτων συνδρομής. Αν αλλάξεις μια τιμή, οι παλιές χρεώσεις μένουν όπως ήταν· η νέα
+        τιμή ισχύει από την επόμενη χρέωση.
+      </Banner>
 
-      {plans.map((p) => {
-        const r = parseAmount(prices[p.id] ?? '');
-        return (
-          <View key={p.id} style={styles.card}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{p.name}</Text>
-              <Text style={styles.sub}>
-                {p.months === 1 ? '1 μήνας' : `${p.months} μήνες`}
-                {r.ok && p.months > 1 ? `  ·  ${euro(r.value / p.months)} / μήνα` : ''}
-              </Text>
-              {errors[p.id] ? <Text style={styles.error}>{errors[p.id]}</Text> : null}
-            </View>
-            <TextInput
-              style={styles.input}
-              value={prices[p.id] ?? ''}
-              onChangeText={(v) => {
-                setPrices({ ...prices, [p.id]: amountChars(v) });
-                setMessage('');
-              }}
-              keyboardType="decimal-pad"
-              maxLength={LIMITS.amount}
-            />
-            <Text style={styles.euro}>€</Text>
-          </View>
-        );
-      })}
+      <View style={styles.list}>
+        {plans.map((p) => {
+          const r = parseAmount(prices[p.id] ?? '');
+          return (
+            <Card key={p.id} style={styles.card}>
+              <View style={styles.texts}>
+                <Text style={styles.name}>{p.name}</Text>
+                <Text style={styles.sub}>
+                  {p.months === 1 ? '1 μήνας' : `${p.months} μήνες`}
+                  {r.ok && p.months > 1 ? `  ·  ${euro(r.value / p.months)} / μήνα` : ''}
+                </Text>
+                {errors[p.id] ? <Text style={styles.error}>{errors[p.id]}</Text> : null}
+              </View>
+              <View style={[styles.priceBox, errors[p.id] ? styles.priceBoxError : null]}>
+                <TextInput
+                  style={styles.input}
+                  value={prices[p.id] ?? ''}
+                  onChangeText={(v) => setPrices({ ...prices, [p.id]: amountChars(v) })}
+                  keyboardType="decimal-pad"
+                  maxLength={LIMITS.amount}
+                  accessibilityLabel={`Τιμή ${p.name}`}
+                />
+                <Text style={styles.euro}>€</Text>
+              </View>
+            </Card>
+          );
+        })}
+      </View>
 
-      {message ? <Text style={styles.success}>Επιτυχής: {message}</Text> : null}
-
-      <Pressable style={styles.button} onPress={save}>
-        <Text style={styles.buttonText}>Αποθήκευση τιμών</Text>
-      </Pressable>
-    </ScrollView>
+      <Button title="Αποθήκευση τιμών" icon="check" onPress={save} loading={busy} style={{ marginTop: spacing.lg }} />
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
-  help: { fontSize: 13, color: '#666', marginBottom: 12 },
-  card: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 10, padding: 14, marginBottom: 8 },
-  name: { fontSize: 16, fontWeight: '600' },
-  sub: { fontSize: 12, color: '#777', marginTop: 2 },
-  input: {
-    width: 100,
-    backgroundColor: '#f4f6f8',
-    borderRadius: 8,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    fontSize: 18,
-    fontWeight: 'bold',
-    textAlign: 'right',
+const useStyles = makeStyles((c) => ({
+  list: { marginTop: spacing.lg, gap: spacing.sm },
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  texts: { flex: 1 },
+  name: { ...type.body, fontWeight: '600', color: c.text },
+  sub: { ...type.caption, color: c.textMuted, marginTop: 2 },
+  error: { ...type.caption, color: c.danger, marginTop: 4 },
+  priceBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: c.surfaceMuted,
+    borderRadius: radius.sm + 2,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    paddingHorizontal: 10,
   },
-  euro: { fontSize: 18, fontWeight: 'bold', marginLeft: 6 },
-  error: { color: '#c62828', fontSize: 12, marginTop: 4 },
-  success: { color: '#2e7d32', marginTop: 8 },
-  button: { backgroundColor: '#0d47a1', borderRadius: 10, padding: 16, alignItems: 'center', marginTop: 16, marginBottom: 32 },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-});
+  priceBoxError: { borderColor: c.danger },
+  input: { ...type.heading, ...type.amount, width: 80, paddingVertical: 10, textAlign: 'right', color: c.text },
+  euro: { ...type.heading, color: c.textMuted, marginLeft: 4 },
+}));

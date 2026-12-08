@@ -33,6 +33,9 @@ The club details on receipts (`src/config/club.ts`) are fictional demo values.
 - CSV export of members and transactions that opens correctly in Greek Excel
 - Input validation (names, email, phone, amounts, dates) with unit tests
 - Destructive actions confirmed with the admin password
+- Light and dark mode, shared design system (theme + reusable components), native icons
+  (SF Symbols on iOS, Material Symbols on Android and web), toasts, empty states, loading states
+- Responsive layout: a centered column on desktop browsers
 
 ## Tech stack
 
@@ -97,10 +100,14 @@ Other hosts need the same two headers:
 src/
   app/          screens (Expo Router routes)
   components/   shared UI (member form, password confirmation)
+    ui/         design system: Button, Card, TextField, ListRow, Banner, Toast, Icon...
+  theme/        colors (light and dark), spacing, text styles
   config/       club details printed on receipts
   db/           database schema, migrations and helpers
   lib/          auth, validation, backup, CSV, file helpers, receipt HTML
     __tests__/  unit tests
+scripts/
+  make-icons.js draws the app icon, splash and favicon (node scripts/make-icons.js)
 ```
 
 ## Notes

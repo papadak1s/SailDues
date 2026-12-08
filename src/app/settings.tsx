@@ -1,17 +1,37 @@
-import { Href, Link, useFocusEffect } from 'expo-router';
+import { Href, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import Banner from '../components/ui/Banner';
+import { Avatar, SectionTitle } from '../components/ui/bits';
+import Button from '../components/ui/Button';
+import Card from '../components/ui/Card';
+import { IconName } from '../components/ui/Icon';
+import ListRow from '../components/ui/ListRow';
+import Screen from '../components/ui/Screen';
 import { useAuth } from '../lib/auth';
+import { makeStyles, spacing, type } from '../theme';
 
-const ITEMS: { href: Href; label: string; hint: string }[] = [
-  { href: '/bulk-charge', label: 'Μαζική χρέωση', hint: 'Μία χρέωση σε όλα τα ενεργά μέλη' },
-  { href: '/pricing', label: 'Τιμοκατάλογος', hint: 'Τιμές μηνιαίας, τρίμηνης, ετήσιας συνδρομής' },
-  { href: '/data', label: 'Δεδομένα', hint: 'Αντίγραφο ασφαλείας, επαναφορά, εξαγωγή σε Excel' },
-  { href: '/change-password', label: 'Αλλαγή κωδικού', hint: 'Κωδικός διαχειριστή' },
+const GROUPS: { title: string; items: { href: Href; icon: IconName; label: string; hint: string }[] }[] = [
+  {
+    title: 'Χρεώσεις',
+    items: [
+      { href: '/bulk-charge', icon: 'bulk', label: 'Μαζική χρέωση', hint: 'Μία χρέωση σε όλα τα ενεργά μέλη' },
+      { href: '/pricing', icon: 'pricing', label: 'Τιμοκατάλογος', hint: 'Τιμές μηνιαίας, τρίμηνης, ετήσιας συνδρομής' },
+    ],
+  },
+  {
+    title: 'Δεδομένα και ασφάλεια',
+    items: [
+      { href: '/data', icon: 'backup', label: 'Δεδομένα', hint: 'Αντίγραφο ασφαλείας, επαναφορά, εξαγωγή σε Excel' },
+      { href: '/change-password', icon: 'key', label: 'Αλλαγή κωδικού', hint: 'Κωδικός διαχειριστή' },
+    ],
+  },
 ];
 
 export default function SettingsScreen() {
   const { admin, logout, usesDefaultPassword } = useAuth();
+  const router = useRouter();
+  const styles = useStyles();
   const [defaultPassword, setDefaultPassword] = useState(false);
 
   // Check again every time we come back (e.g. after changing the password)
@@ -22,53 +42,47 @@ export default function SettingsScreen() {
   );
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.userBox}>
-        <Text style={styles.userLabel}>Συνδεδεμένος ως</Text>
-        <Text style={styles.user}>{admin?.username}</Text>
-      </View>
+    <Screen>
+      <Card style={styles.user}>
+        <Avatar name={admin?.username ?? '?'} size={48} />
+        <View style={styles.userTexts}>
+          <Text style={styles.userLabel}>Συνδεδεμένος ως</Text>
+          <Text style={styles.userName}>{admin?.username}</Text>
+        </View>
+      </Card>
 
       {defaultPassword ? (
-        <View style={styles.warning}>
-          <Text style={styles.warningTitle}>Χρησιμοποιείς τον δοκιμαστικό κωδικό</Text>
-          <Text style={styles.warningText}>
-            Ο κωδικός αυτός είναι γνωστός σε όσους δοκιμάζουν την εφαρμογή. Πριν τη χρησιμοποιήσει ο
-            όμιλος με πραγματικά δεδομένα, άλλαξέ τον από την «Αλλαγή κωδικού».
-          </Text>
-        </View>
+        <Banner tone="warning" title="Χρησιμοποιείς τον δοκιμαστικό κωδικό" style={styles.warning}>
+          Ο κωδικός αυτός είναι γνωστός σε όσους δοκιμάζουν την εφαρμογή. Πριν τη χρησιμοποιήσει ο όμιλος με
+          πραγματικά δεδομένα, άλλαξέ τον από την «Αλλαγή κωδικού».
+        </Banner>
       ) : null}
 
-      {ITEMS.map((item) => (
-        <Link key={item.label} href={item.href} asChild>
-          <Pressable style={styles.item}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.itemText}>{item.label}</Text>
-              <Text style={styles.itemHint}>{item.hint}</Text>
-            </View>
-            <Text style={styles.chevron}>›</Text>
-          </Pressable>
-        </Link>
+      {GROUPS.map((g) => (
+        <View key={g.title}>
+          <SectionTitle>{g.title}</SectionTitle>
+          {g.items.map((item) => (
+            <ListRow
+              key={item.label}
+              icon={item.icon}
+              title={item.label}
+              subtitle={item.hint}
+              onPress={() => router.push(item.href)}
+            />
+          ))}
+        </View>
       ))}
 
-      <Pressable style={styles.logout} onPress={logout}>
-        <Text style={styles.logoutText}>Αποσύνδεση</Text>
-      </Pressable>
-    </ScrollView>
+      <Button title="Αποσύνδεση" icon="logout" variant="outlineDanger" onPress={logout} style={styles.logout} />
+    </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4f6f8', padding: 16 },
-  userBox: { backgroundColor: '#0d47a1', borderRadius: 12, padding: 16, marginBottom: 16 },
-  userLabel: { color: '#bbdefb', fontSize: 13 },
-  user: { color: 'white', fontSize: 18, fontWeight: 'bold', marginTop: 2 },
-  warning: { backgroundColor: '#fff3e0', borderRadius: 10, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: '#ffb74d' },
-  warningTitle: { fontSize: 15, fontWeight: 'bold', color: '#e65100', marginBottom: 4 },
-  warningText: { fontSize: 13, color: '#333' },
-  item: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 10, padding: 16, marginBottom: 8 },
-  itemText: { fontSize: 16 },
-  itemHint: { fontSize: 12, color: '#777', marginTop: 2 },
-  chevron: { fontSize: 24, color: '#bbb' },
-  logout: { borderWidth: 2, borderColor: '#c62828', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 24, marginBottom: 32 },
-  logoutText: { color: '#c62828', fontSize: 16, fontWeight: 'bold' },
-});
+const useStyles = makeStyles((c) => ({
+  user: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  userTexts: { flex: 1 },
+  userLabel: { ...type.caption, color: c.textMuted },
+  userName: { ...type.heading, color: c.text },
+  warning: { marginTop: spacing.lg },
+  logout: { marginTop: spacing.xl },
+}));
