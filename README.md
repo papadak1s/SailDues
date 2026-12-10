@@ -30,7 +30,7 @@ The club details on receipts (`src/config/club.ts`) are fictional demo values.
 - Cancelling a transaction instead of deleting it, so receipt numbering stays intact
 - Call / SMS reminder / email buttons on each member
 - Backup to a JSON file and restore from it
-- CSV export of members and transactions that opens correctly in Greek Excel
+- Excel (.xlsx) export of members and transactions, one field per column, generated without libraries
 - Input validation (names, email, phone, amounts, dates) with unit tests
 - Destructive actions confirmed with the admin password
 - Light and dark mode, shared design system (theme + reusable components), native icons
@@ -63,7 +63,7 @@ app open at a time.
 ## Tests and checks
 
 ```bash
-npm test            # unit tests (validation, dates, CSV, backup parsing)
+npm test            # unit tests (validation, dates, Excel export, backup parsing)
 npx tsc --noEmit    # type check
 npx expo lint       # lint
 ```
@@ -104,7 +104,7 @@ src/
   theme/        colors (light and dark), spacing, text styles
   config/       club details printed on receipts
   db/           database schema, migrations and helpers
-  lib/          auth, validation, backup, CSV, file helpers, receipt HTML
+  lib/          auth, validation, backup, Excel export, file helpers, receipt HTML
     __tests__/  unit tests
 scripts/
   make-icons.js draws the app icon, splash and favicon (node scripts/make-icons.js)

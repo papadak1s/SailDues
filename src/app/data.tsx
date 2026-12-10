@@ -10,9 +10,11 @@ import { useToast } from '../components/ui/Toast';
 import { grToISO, isoToGR, MEMBERS_WITH_BALANCE_SQL, MemberWithBalance, todayGR } from '../db/database';
 import { useAuth } from '../lib/auth';
 import { Backup, buildBackup, parseBackup, restoreBackup } from '../lib/backup';
-import { toCsv } from '../lib/csv';
-import { pickTextFile, saveTextFile } from '../lib/files';
+import { pickTextFile, saveFile } from '../lib/files';
+import { buildXlsx } from '../lib/xlsx';
 import { makeStyles, spacing, type } from '../theme';
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 type TransactionExportRow = {
   date: string;
@@ -50,7 +52,7 @@ export default function DataScreen() {
   const exportBackup = () =>
     run(async () => {
       const b = await buildBackup(db);
-      await saveTextFile(`saildues-backup-${today}.json`, JSON.stringify(b, null, 2), 'application/json');
+      await saveFile(`saildues-backup-${today}.json`, JSON.stringify(b, null, 2), 'application/json');
       return `Αντίγραφο: ${b.members.length} μέλη, ${b.transactions.length} κινήσεις`;
     });
 
@@ -73,13 +75,21 @@ export default function DataScreen() {
   const exportMembers = () =>
     run(async () => {
       const rows = await db.getAllAsync<MemberWithBalance & { email: string | null }>(
-        `SELECT x.*, m.email FROM (${MEMBERS_WITH_BALANCE_SQL}) x JOIN members m ON m.id = x.id`
+        `SELECT x.*, m.email FROM (${MEMBERS_WITH_BALANCE_SQL}) x JOIN members m ON m.id = x.id ORDER BY x.name`
       );
-      const csv = toCsv(
-        ['Α.Μ.', 'Ονοματεπώνυμο', 'Τηλέφωνο', 'Email', 'Κατάσταση', 'Υπόλοιπο (€)'],
+      const xlsx = buildXlsx(
+        'Μέλη',
+        [
+          { header: 'Α.Μ.', text: true, width: 10 },
+          { header: 'Ονοματεπώνυμο', width: 30 },
+          { header: 'Τηλέφωνο', text: true, width: 16 },
+          { header: 'Email', width: 30 },
+          { header: 'Κατάσταση', width: 12 },
+          { header: 'Υπόλοιπο (θετικό = οφειλή)', money: true, width: 26 },
+        ],
         rows.map((m) => [m.member_no, m.name, m.phone, m.email, m.active ? 'Ενεργό' : 'Ανενεργό', m.balance])
       );
-      await saveTextFile(`saildues-meli-${today}.csv`, csv, 'text/csv');
+      await saveFile(`saildues-meli-${today}.xlsx`, xlsx, XLSX_MIME);
       return `Εξήχθησαν ${rows.length} μέλη`;
     });
 
@@ -93,8 +103,19 @@ export default function DataScreen() {
            LEFT JOIN admins a ON a.id = t.created_by
           ORDER BY t.date, t.id`
       );
-      const csv = toCsv(
-        ['Ημερομηνία', 'Μέλος', 'Α.Μ.', 'Είδος', 'Ποσό (€)', 'Αιτιολογία', 'Απόδειξη', 'Ακυρωμένη', 'Καταχώρηση από'],
+      const xlsx = buildXlsx(
+        'Κινήσεις',
+        [
+          { header: 'Ημερομηνία', width: 12 },
+          { header: 'Μέλος', width: 28 },
+          { header: 'Α.Μ.', text: true, width: 10 },
+          { header: 'Είδος', width: 10 },
+          { header: 'Ποσό', money: true, width: 14 },
+          { header: 'Αιτιολογία', width: 30 },
+          { header: 'Απόδειξη', width: 10 },
+          { header: 'Ακυρωμένη', width: 11 },
+          { header: 'Καταχώρηση από', width: 18 },
+        ],
         rows.map((t) => [
           isoToGR(t.date),
           t.member_name,
@@ -107,7 +128,7 @@ export default function DataScreen() {
           t.created_by_name,
         ])
       );
-      await saveTextFile(`saildues-kiniseis-${today}.csv`, csv, 'text/csv');
+      await saveFile(`saildues-kiniseis-${today}.xlsx`, xlsx, XLSX_MIME);
       return `Εξήχθησαν ${rows.length} κινήσεις`;
     });
 
@@ -133,7 +154,7 @@ export default function DataScreen() {
       ) : null}
 
       <SectionTitle>Εξαγωγή σε Excel</SectionTitle>
-      <Text style={styles.help}>Αρχεία CSV που ανοίγουν στο Excel, π.χ. για τη γενική συνέλευση.</Text>
+      <Text style={styles.help}>Αρχεία Excel (.xlsx) με κάθε στοιχείο σε δική του στήλη, π.χ. για τη γενική συνέλευση.</Text>
       <ListRow icon="table" title="Μέλη και υπόλοιπα" subtitle="Ένα μέλος ανά γραμμή" onPress={exportMembers} />
       <ListRow icon="table" title="Όλες οι κινήσεις" subtitle="Χρεώσεις, πληρωμές, ακυρώσεις" onPress={exportTransactions} />
 

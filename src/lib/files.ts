@@ -3,11 +3,11 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
-// Saves a text file and hands it to the user:
-// browser → downloads it, phone → opens the share menu (email, Viber, Drive, Files...).
-export async function saveTextFile(fileName: string, content: string, mimeType: string) {
+// Saves a file and hands it to the user:
+// browser -> downloads it, phone -> opens the share menu (email, Viber, Drive, Files...).
+export async function saveFile(fileName: string, content: string | Uint8Array, mimeType: string) {
   if (Platform.OS === 'web') {
-    const blob = new Blob([content], { type: mimeType });
+    const blob = new Blob([content as BlobPart], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

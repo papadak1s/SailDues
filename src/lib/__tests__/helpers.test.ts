@@ -1,7 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { euro, grToISO, isoToGR } from '../../db/database';
 import { parseBackup } from '../backup';
-import { csvCell, toCsv } from '../csv';
 
 describe('dates', () => {
   it('converts Greek dates to ISO and back', () => {
@@ -20,20 +19,6 @@ describe('dates', () => {
 describe('euro', () => {
   it('uses a comma and two decimals', () => {
     expect(euro(12.5)).toBe('12,50 €');
-  });
-});
-
-describe('csv', () => {
-  it('quotes cells that contain ; or quotes', () => {
-    expect(csvCell('a;b')).toBe('"a;b"');
-    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
-    expect(csvCell(null)).toBe('');
-    expect(csvCell(12.5)).toBe('12,50');
-  });
-  it('starts with a BOM so Excel reads Greek', () => {
-    const csv = toCsv(['Όνομα', 'Ποσό'], [['Νίκος', 10]]);
-    expect(csv.startsWith('﻿')).toBe(true);
-    expect(csv).toContain('Νίκος;10,00');
   });
 });
 
