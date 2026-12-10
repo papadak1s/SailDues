@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { StyleProp, Text, View, ViewStyle } from 'react-native';
-import { makeStyles, radius, spacing, type, useTheme } from '../../theme';
+import { makeStyles, radius, spacing, type, useTheme } from '@/theme';
 import Icon from './Icon';
 
 type Tone = 'info' | 'warning' | 'danger' | 'success';

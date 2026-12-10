@@ -1,131 +1,106 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Banner from '../components/ui/Banner';
-import { OptionRow, SectionTitle } from '../components/ui/bits';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import DateField from '../components/ui/DateField';
-import Screen from '../components/ui/Screen';
-import TextField from '../components/ui/TextField';
-import { useToast } from '../components/ui/Toast';
-import { euro, grToISO, Plan, todayGR } from '../db/database';
-import { useAuth } from '../lib/auth';
-import { amountChars, LIMITS, parseAmount } from '../lib/validation';
-import { makeStyles, radius, spacing, type } from '../theme';
+import PlanPicker, { CUSTOM_CHARGE } from '@/components/PlanPicker';
+import Banner from '@/components/ui/Banner';
+import { SectionTitle } from '@/components/ui/bits';
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import DateField from '@/components/ui/DateField';
+import QueryState, { idParam } from '@/components/ui/QueryState';
+import Screen from '@/components/ui/Screen';
+import TextField from '@/components/ui/TextField';
+import { useToast } from '@/components/ui/Toast';
+import { addTransaction, getMember, listPlans } from '@/db/queries';
+import type { Member, Plan } from '@/db/types';
+import { useAction } from '@/hooks/useAction';
+import { useFocusQuery } from '@/hooks/useFocusQuery';
+import { useAuth } from '@/lib/auth';
+import { checkCharge } from '@/lib/charge';
+import { todayGR } from '@/lib/dates';
+import { euro } from '@/lib/format';
+import { amountChars, LIMITS } from '@/lib/validation';
+import { makeStyles, radius, spacing, type } from '@/theme';
 
-const CUSTOM = 'custom';
 const PAYMENT_SUGGESTIONS = ['Εξόφληση', 'Έναντι οφειλής', 'Προκαταβολή'];
 const CUSTOM_SUGGESTIONS = ['Ενοικίαση σκάφους', 'Θέση ελλιμενισμού', 'Μαθήματα ιστιοπλοΐας'];
 
 export default function NewTransactionScreen() {
-  const { memberId, type: kind } = useLocalSearchParams<{ memberId: string; type: string }>();
-  const isCharge = kind === 'charge';
+  const params = useLocalSearchParams<{ memberId: string; type: string }>();
+  const memberId = idParam(params.memberId);
+  const isCharge = params.type === 'charge';
+
+  // The member must exist and be active; charges also need the plans
+  const query = useFocusQuery(async (db) => {
+    const member = memberId === null ? null : await getMember(db, memberId);
+    if (!member || member.active !== 1) return null;
+    return { member, plans: isCharge ? await listPlans(db) : [] };
+  }, `${memberId}-${isCharge}`);
+
+  return (
+    <QueryState query={query} notFound="Το μέλος δεν βρέθηκε ή είναι ανενεργό">
+      {(data) => <TransactionForm {...data} isCharge={isCharge} />}
+    </QueryState>
+  );
+}
+
+function TransactionForm({ member, plans, isCharge }: { member: Member; plans: Plan[]; isCharge: boolean }) {
   const db = useSQLiteContext();
   const router = useRouter();
   const toast = useToast();
   const styles = useStyles();
   const { admin } = useAuth();
+  const save = useAction();
 
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [choice, setChoice] = useState<string>(CUSTOM); // a plan id, or 'custom'
+  // Charges start with the first plan selected
+  const [choice, setChoice] = useState<string>(isCharge && plans[0] ? plans[0].id : CUSTOM_CHARGE);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayGR());
-  const [description, setDescription] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  // Charges: load the subscription plans and pre-select the first one
-  useEffect(() => {
-    if (!isCharge) return;
-    db.getAllAsync<Plan>('SELECT * FROM plans ORDER BY sort').then((rows) => {
-      setPlans(rows);
-      if (rows.length > 0) {
-        setChoice(rows[0].id);
-        setDescription(rows[0].name);
-      }
-    });
-  }, [db, isCharge]);
+  const [description, setDescription] = useState(isCharge && plans[0] ? plans[0].name : '');
 
   const selectedPlan = plans.find((p) => p.id === choice) ?? null;
 
   function choose(id: string) {
+    save.setError('');
     setChoice(id);
-    setError('');
-    const plan = plans.find((p) => p.id === id);
-    setDescription(plan ? plan.name : '');
+    setDescription(plans.find((p) => p.id === id)?.name ?? '');
   }
 
-  async function save() {
-    setError('');
-
-    // Amount: from the plan, or what was typed
-    let value: number;
-    if (selectedPlan) {
-      value = selectedPlan.price;
-    } else {
-      const r = parseAmount(amount);
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      value = r.value;
-    }
-
-    const isoDate = grToISO(date);
-    if (!isoDate) {
-      setError('Μη έγκυρη ημερομηνία. Γράψε τη με τη μορφή ΗΗ/ΜΜ/ΕΕΕΕ, π.χ. 08/12/2026.');
+  function submit() {
+    const c = checkCharge({
+      plan: selectedPlan,
+      amount,
+      date,
+      description,
+      descriptionRequired: isCharge && !selectedPlan,
+      descriptionHint: 'για την έκτακτη χρέωση',
+    });
+    if (!c.ok) {
+      save.setError(c.error);
       return;
     }
-    if (isCharge && !selectedPlan && !description.trim()) {
-      setError('Γράψε αιτιολογία για την έκτακτη χρέωση.');
-      return;
-    }
-
-    setBusy(true);
-    try {
-      // Payments get the next receipt number
-      let receiptNo: number | null = null;
-      if (!isCharge) {
-        const row = await db.getFirstAsync<{ next: number }>(
-          'SELECT COALESCE(MAX(receipt_no), 0) + 1 AS next FROM transactions'
-        );
-        receiptNo = row?.next ?? 1;
-      }
-
-      await db.runAsync(
-        `INSERT INTO transactions (member_id, type, amount, date, description, receipt_no, created_by, plan_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        Number(memberId),
-        isCharge ? 'charge' : 'payment',
-        value,
-        isoDate,
-        description.trim() || null,
-        receiptNo,
-        admin?.id ?? null,
-        selectedPlan?.id ?? null
-      );
-      toast(isCharge ? `Χρέωση ${euro(value)} καταχωρήθηκε` : `Πληρωμή ${euro(value)}, απόδειξη #${receiptNo}`);
+    save.run(async () => {
+      const { receiptNo } = await addTransaction(db, {
+        memberId: member.id,
+        type: isCharge ? 'charge' : 'payment',
+        amountCents: c.amountCents,
+        date: c.isoDate,
+        description: c.description,
+        createdBy: admin?.id ?? null,
+        planId: selectedPlan?.id ?? null,
+      });
+      toast(isCharge ? `Χρέωση ${euro(c.amountCents)} καταχωρήθηκε` : `Πληρωμή ${euro(c.amountCents)}, απόδειξη #${receiptNo}`);
       router.back();
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (
     <Screen>
       <Stack.Screen options={{ title: isCharge ? 'Νέα χρέωση' : 'Νέα πληρωμή' }} />
+      <Text style={styles.member}>{member.name}</Text>
 
-      {isCharge ? (
-        <>
-          <SectionTitle>Είδος χρέωσης</SectionTitle>
-          {plans.map((p) => (
-            <OptionRow key={p.id} label={p.name} right={euro(p.price)} selected={choice === p.id} onPress={() => choose(p.id)} />
-          ))}
-          <OptionRow label="Έκτακτη χρέωση (άλλο ποσό)" selected={choice === CUSTOM} onPress={() => choose(CUSTOM)} />
-        </>
-      ) : null}
+      {isCharge ? <PlanPicker plans={plans} value={choice} onChange={choose} customLabel="Έκτακτη χρέωση (άλλο ποσό)" /> : null}
 
       <SectionTitle>Στοιχεία</SectionTitle>
       <Card>
@@ -158,7 +133,7 @@ export default function NewTransactionScreen() {
         {selectedPlan ? null : (
           <View style={styles.chips}>
             {(isCharge ? CUSTOM_SUGGESTIONS : PAYMENT_SUGGESTIONS).map((s) => (
-              <Pressable key={s} style={styles.chip} onPress={() => setDescription(s)}>
+              <Pressable key={s} style={styles.chip} onPress={() => setDescription(s)} accessibilityRole="button">
                 <Text style={styles.chipText}>{s}</Text>
               </Pressable>
             ))}
@@ -166,14 +141,14 @@ export default function NewTransactionScreen() {
         )}
       </Card>
 
-      {error ? <Banner tone="danger" style={styles.error}>{error}</Banner> : null}
+      {save.error ? <Banner tone="danger" style={styles.error}>{save.error}</Banner> : null}
 
       <Button
-        title={isCharge ? `Καταχώρηση χρέωσης${selectedPlan ? ` ${euro(selectedPlan.price)}` : ''}` : 'Καταχώρηση πληρωμής'}
+        title={isCharge ? `Καταχώρηση χρέωσης${selectedPlan ? ` ${euro(selectedPlan.price_cents)}` : ''}` : 'Καταχώρηση πληρωμής'}
         icon={isCharge ? 'charge' : 'payment'}
         variant={isCharge ? 'danger' : 'success'}
-        onPress={save}
-        loading={busy}
+        onPress={submit}
+        loading={save.busy}
         style={styles.button}
       />
     </Screen>
@@ -181,6 +156,7 @@ export default function NewTransactionScreen() {
 }
 
 const useStyles = makeStyles((c) => ({
+  member: { ...type.heading, color: c.text, marginTop: spacing.sm },
   first: { marginTop: 0 },
   amountInput: { ...type.amount, fontSize: 26 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },

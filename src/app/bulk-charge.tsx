@@ -1,105 +1,123 @@
+import * as Crypto from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
-import PasswordConfirm from '../components/PasswordConfirm';
-import Banner from '../components/ui/Banner';
-import { OptionRow, SectionTitle } from '../components/ui/bits';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import DateField from '../components/ui/DateField';
-import Screen from '../components/ui/Screen';
-import TextField from '../components/ui/TextField';
-import { useToast } from '../components/ui/Toast';
-import { euro, grToISO, Plan, todayGR } from '../db/database';
-import { useAuth } from '../lib/auth';
-import { amountChars, LIMITS, parseAmount } from '../lib/validation';
-import { spacing, type } from '../theme';
-
-const CUSTOM = 'custom';
+import { useState } from 'react';
+import PasswordConfirm from '@/components/PasswordConfirm';
+import PlanPicker, { CUSTOM_CHARGE } from '@/components/PlanPicker';
+import Banner from '@/components/ui/Banner';
+import { SectionTitle } from '@/components/ui/bits';
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import DateField from '@/components/ui/DateField';
+import QueryState from '@/components/ui/QueryState';
+import Screen from '@/components/ui/Screen';
+import TextField from '@/components/ui/TextField';
+import { useToast } from '@/components/ui/Toast';
+import { bulkCharge, countActiveMembers, findBulkWithDescription, listPlans } from '@/db/queries';
+import type { Plan } from '@/db/types';
+import { useFocusQuery } from '@/hooks/useFocusQuery';
+import { useAuth } from '@/lib/auth';
+import { checkCharge, yearOf, type CheckedCharge } from '@/lib/charge';
+import { isoToGR, todayGR } from '@/lib/dates';
+import { euro } from '@/lib/format';
+import { amountChars, LIMITS } from '@/lib/validation';
+import { spacing, type } from '@/theme';
 
 export default function BulkChargeScreen() {
+  const query = useFocusQuery(async (db) => ({
+    count: await countActiveMembers(db),
+    plans: await listPlans(db),
+  }));
+  return (
+    <QueryState query={query} notFound="">
+      {(data) => <BulkForm {...data} />}
+    </QueryState>
+  );
+}
+
+// The description written automatically for a plan, with the year of the chosen date
+const autoDescription = (plan: Plan | undefined, date: string) => (plan ? `${plan.name} ${yearOf(date)}` : '');
+
+function BulkForm({ count, plans }: { count: number; plans: Plan[] }) {
   const db = useSQLiteContext();
   const router = useRouter();
   const toast = useToast();
   const { admin } = useAuth();
 
-  const [count, setCount] = useState(0);
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [choice, setChoice] = useState<string>(CUSTOM);
+  // Annual fee is the most common bulk charge, so it is pre-selected
+  const initialPlan = plans.find((p) => p.months === 12) ?? plans[0];
+  const [choice, setChoice] = useState<string>(initialPlan?.id ?? CUSTOM_CHARGE);
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayGR());
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(autoDescription(initialPlan, todayGR()));
+  const [descriptionEdited, setDescriptionEdited] = useState(false);
   const [error, setError] = useState('');
-  const [confirm, setConfirm] = useState<{ value: number; isoDate: string } | null>(null);
-
-  useEffect(() => {
-    db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM members WHERE active = 1').then((r) =>
-      setCount(r?.n ?? 0)
-    );
-    db.getAllAsync<Plan>('SELECT * FROM plans ORDER BY sort').then((rows) => {
-      setPlans(rows);
-      // Annual fee is the most common mass charge, so pre-select it
-      const annual = rows.find((p) => p.months === 12) ?? rows[0];
-      if (annual) {
-        setChoice(annual.id);
-        setDescription(`${annual.name} ${new Date().getFullYear()}`);
-      }
-    });
-  }, [db]);
+  const [confirm, setConfirm] = useState<(CheckedCharge & { duplicate: string }) | null>(null);
 
   const selectedPlan = plans.find((p) => p.id === choice) ?? null;
 
-  function choose(id: string) {
-    setChoice(id);
+  // Any change cancels the confirmation box, so what is confirmed is always what is shown
+  function changed() {
     setConfirm(null);
     setError('');
-    const plan = plans.find((p) => p.id === id);
-    setDescription(plan ? `${plan.name} ${new Date().getFullYear()}` : '');
   }
 
-  // Step 1: check the inputs, then show the password confirmation
-  function check() {
+  function choose(id: string) {
+    setChoice(id);
+    setDescription(autoDescription(plans.find((p) => p.id === id), date));
+    setDescriptionEdited(false);
+    changed();
+  }
+
+  function changeDate(v: string) {
+    setDate(v);
+    // Keep the year in the automatic description in step with the date (e.g. "Ετήσια συνδρομή 2027")
+    if (!descriptionEdited && selectedPlan) setDescription(autoDescription(selectedPlan, v));
+    changed();
+  }
+
+  // Step 1: check the inputs (and warn if the same bulk charge was already made), then ask for the password
+  async function check() {
     setError('');
-    let value: number;
-    if (selectedPlan) {
-      value = selectedPlan.price;
-    } else {
-      const r = parseAmount(amount);
-      if (!r.ok) {
-        setError(r.error);
-        return;
-      }
-      value = r.value;
-    }
-    const isoDate = grToISO(date);
-    if (!isoDate) {
-      setError('Μη έγκυρη ημερομηνία. Γράψε τη με τη μορφή ΗΗ/ΜΜ/ΕΕΕΕ.');
-      return;
-    }
-    if (!description.trim()) {
-      setError('Γράψε αιτιολογία, π.χ. «Ετήσια συνδρομή 2027».');
-      return;
-    }
     if (count === 0) {
       setError('Δεν υπάρχουν ενεργά μέλη.');
       return;
     }
-    setConfirm({ value, isoDate });
+    const c = checkCharge({
+      plan: selectedPlan,
+      amount,
+      date,
+      description,
+      descriptionRequired: true,
+      descriptionHint: 'π.χ. «Ετήσια συνδρομή 2027»',
+    });
+    if (!c.ok) {
+      setError(c.error);
+      return;
+    }
+    try {
+      const earlier = await findBulkWithDescription(db, c.description ?? '');
+      const duplicate = earlier
+        ? `\n\nΠΡΟΣΟΧΗ: στις ${isoToGR(earlier.date)} έγινε ήδη μαζική χρέωση «${c.description}» σε ${earlier.n} μέλη. Βεβαιώσου ότι δεν τη χρεώνεις δεύτερη φορά.`
+        : '';
+      setConfirm({ ...c, duplicate });
+    } catch (e) {
+      setError(String(e));
+    }
   }
 
-  // Step 2: one charge for every active member, in one statement
+  // Step 2: one charge for every active member, all with the same batch id
   async function apply() {
     if (!confirm) return;
-    await db.runAsync(
-      `INSERT INTO transactions (member_id, type, amount, date, description, created_by, plan_id)
-       SELECT id, 'charge', ?, ?, ?, ?, ? FROM members WHERE active = 1`,
-      confirm.value,
-      confirm.isoDate,
-      description.trim(),
-      admin?.id ?? null,
-      selectedPlan?.id ?? null
-    );
-    toast(`Χρεώθηκαν ${count} μέλη, σύνολο ${euro(count * confirm.value)}`);
+    const n = await bulkCharge(db, {
+      batchId: Crypto.randomUUID(),
+      amountCents: confirm.amountCents,
+      date: confirm.isoDate,
+      description: confirm.description ?? '',
+      createdBy: admin?.id ?? null,
+      planId: selectedPlan?.id ?? null,
+    });
+    toast(`Χρεώθηκαν ${n} μέλη, σύνολο ${euro(n * confirm.amountCents)}`);
     router.dismissTo('/'); // back to the member list
   }
 
@@ -107,11 +125,7 @@ export default function BulkChargeScreen() {
     <Screen>
       <Banner tone="info">{`Η χρέωση θα περαστεί σε ${count} ${count === 1 ? 'ενεργό μέλος' : 'ενεργά μέλη'}.`}</Banner>
 
-      <SectionTitle>Είδος χρέωσης</SectionTitle>
-      {plans.map((p) => (
-        <OptionRow key={p.id} label={p.name} right={euro(p.price)} selected={choice === p.id} onPress={() => choose(p.id)} />
-      ))}
-      <OptionRow label="Άλλο ποσό" selected={choice === CUSTOM} onPress={() => choose(CUSTOM)} />
+      <PlanPicker plans={plans} value={choice} onChange={choose} customLabel="Άλλο ποσό" />
 
       <SectionTitle>Στοιχεία</SectionTitle>
       <Card>
@@ -122,7 +136,7 @@ export default function BulkChargeScreen() {
             value={amount}
             onChangeText={(v) => {
               setAmount(amountChars(v));
-              setConfirm(null);
+              changed();
             }}
             keyboardType="decimal-pad"
             placeholder="0,00"
@@ -131,20 +145,15 @@ export default function BulkChargeScreen() {
             containerStyle={{ marginTop: 0 }}
           />
         )}
-        <DateField
-          value={date}
-          onChange={(v) => {
-            setDate(v);
-            setConfirm(null);
-          }}
-        />
+        <DateField value={date} onChange={changeDate} />
         <TextField
           label="Αιτιολογία"
           required
           value={description}
           onChangeText={(v) => {
             setDescription(v);
-            setConfirm(null);
+            setDescriptionEdited(true);
+            changed();
           }}
           maxLength={LIMITS.description}
         />
@@ -156,7 +165,11 @@ export default function BulkChargeScreen() {
         <PasswordConfirm
           danger
           title="Επιβεβαίωση μαζικής χρέωσης"
-          message={`${count} μέλη × ${euro(confirm.value)} = ${euro(count * confirm.value)}\n«${description.trim()}»\n\nΑν γίνει λάθος, κάθε χρέωση ακυρώνεται χωριστά από την καρτέλα του μέλους.`}
+          message={
+            `${count} μέλη × ${euro(confirm.amountCents)} = ${euro(count * confirm.amountCents)}\n«${confirm.description}»` +
+            confirm.duplicate +
+            '\n\nΑν γίνει λάθος, όλη η μαζική χρέωση ακυρώνεται μαζί από οποιαδήποτε κίνησή της.'
+          }
           confirmLabel="Καταχώρηση"
           onConfirm={apply}
           onCancel={() => setConfirm(null)}

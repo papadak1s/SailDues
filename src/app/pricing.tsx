@@ -1,14 +1,17 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import Banner from '../components/ui/Banner';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import Screen from '../components/ui/Screen';
-import { useToast } from '../components/ui/Toast';
-import { euro, Plan } from '../db/database';
-import { amountChars, amountToInput, LIMITS, parseAmount } from '../lib/validation';
-import { makeStyles, radius, spacing, type } from '../theme';
+import Banner from '@/components/ui/Banner';
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import Screen from '@/components/ui/Screen';
+import { useToast } from '@/components/ui/Toast';
+import { listPlans, updatePlanPrices } from '@/db/queries';
+import type { Plan } from '@/db/types';
+import { useAction } from '@/hooks/useAction';
+import { centsToInput, euro } from '@/lib/format';
+import { amountChars, LIMITS, parseAmount } from '@/lib/validation';
+import { makeStyles, radius, spacing, type } from '@/theme';
 
 export default function PricingScreen() {
   const db = useSQLiteContext();
@@ -17,38 +20,34 @@ export default function PricingScreen() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [prices, setPrices] = useState<Record<string, string>>({}); // what is typed in each box
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  const action = useAction();
 
   useEffect(() => {
-    db.getAllAsync<Plan>('SELECT * FROM plans ORDER BY sort').then((rows) => {
-      setPlans(rows);
-      setPrices(Object.fromEntries(rows.map((p) => [p.id, amountToInput(p.price)])));
-    });
+    listPlans(db)
+      .then((rows) => {
+        setPlans(rows);
+        setPrices(Object.fromEntries(rows.map((p) => [p.id, centsToInput(p.price_cents)])));
+      })
+      .catch((e) => action.setError(String(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db]);
 
-  async function save() {
+  function save() {
     const newErrors: Record<string, string> = {};
     const values: Record<string, number> = {};
     for (const p of plans) {
       const r = parseAmount(prices[p.id] ?? '');
-      if (r.ok) values[p.id] = r.value;
+      if (r.ok) values[p.id] = r.cents;
       else newErrors[p.id] = r.error;
     }
     setErrors(newErrors);
     if (Object.keys(newErrors).length > 0) return;
 
-    setBusy(true);
-    try {
-      await db.withTransactionAsync(async () => {
-        for (const p of plans) {
-          await db.runAsync('UPDATE plans SET price = ? WHERE id = ?', values[p.id], p.id);
-        }
-      });
-      setPlans(plans.map((p) => ({ ...p, price: values[p.id] })));
+    action.run(async () => {
+      await updatePlanPrices(db, values);
+      setPlans(plans.map((p) => ({ ...p, price_cents: values[p.id] })));
       toast('Οι τιμές αποθηκεύτηκαν');
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (
@@ -67,7 +66,7 @@ export default function PricingScreen() {
                 <Text style={styles.name}>{p.name}</Text>
                 <Text style={styles.sub}>
                   {p.months === 1 ? '1 μήνας' : `${p.months} μήνες`}
-                  {r.ok && p.months > 1 ? `  ·  ${euro(r.value / p.months)} / μήνα` : ''}
+                  {r.ok && p.months > 1 ? `  ·  ${euro(Math.round(r.cents / p.months))} / μήνα` : ''}
                 </Text>
                 {errors[p.id] ? <Text style={styles.error}>{errors[p.id]}</Text> : null}
               </View>
@@ -87,7 +86,9 @@ export default function PricingScreen() {
         })}
       </View>
 
-      <Button title="Αποθήκευση τιμών" icon="check" onPress={save} loading={busy} style={{ marginTop: spacing.lg }} />
+      {action.error ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{action.error}</Banner> : null}
+
+      <Button title="Αποθήκευση τιμών" icon="check" onPress={save} loading={action.busy} style={{ marginTop: spacing.lg }} />
     </Screen>
   );
 }

@@ -1,51 +1,46 @@
 import * as Print from 'expo-print';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useSQLiteContext } from 'expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import Banner from '../../components/ui/Banner';
-import Button from '../../components/ui/Button';
-import Loading from '../../components/ui/Loading';
-import Screen from '../../components/ui/Screen';
-import { CLUB } from '../../config/club';
-import { euro, isoToGR, signedAmountSql } from '../../db/database';
-import { balanceText, ReceiptData, receiptHtml } from '../../lib/receiptHtml';
-import { radius, spacing, type } from '../../theme';
-
-// The receipt is a printed document, so the "paper" stays white with dark text even in dark mode.
-const PAPER = { bg: '#ffffff', text: '#14202b', muted: '#5b6b7a', line: '#e3e8ee', accent: '#0b4f8a', danger: '#c0392b' };
+import Banner from '@/components/ui/Banner';
+import Button from '@/components/ui/Button';
+import QueryState, { idParam } from '@/components/ui/QueryState';
+import Screen from '@/components/ui/Screen';
+import { errorMessage } from '@/hooks/useAction';
+import { getReceipt, type ReceiptRow } from '@/db/queries';
+import { useClub } from '@/hooks/useClub';
+import { useFocusQuery } from '@/hooks/useFocusQuery';
+import { isoToGR } from '@/lib/dates';
+import { euro } from '@/lib/format';
+import { balanceText, clubLines, PAPER, receiptHtml } from '@/lib/receiptHtml';
+import { radius, spacing, type } from '@/theme';
 
 export default function ReceiptScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const db = useSQLiteContext();
-  const [data, setData] = useState<ReceiptData | null>(null);
+  const transactionId = idParam(useLocalSearchParams<{ id: string }>().id);
+  // Only payments have receipts
+  const query = useFocusQuery(async (db) => {
+    const r = transactionId === null ? null : await getReceipt(db, transactionId);
+    return r && r.type === 'payment' && r.receiptNo !== null ? r : null;
+  }, transactionId ?? -1);
+  return (
+    <QueryState query={query} notFound="Η απόδειξη δεν βρέθηκε">
+      {(data) => <ReceiptView data={data} />}
+    </QueryState>
+  );
+}
+
+function ReceiptView({ data }: { data: ReceiptRow }) {
+  const club = useClub();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    // One query: the payment, the member, and the balance right after this payment
-    db.getFirstAsync<ReceiptData>(
-      `SELECT t.receipt_no AS receiptNo, t.date AS date, t.amount AS amount,
-              t.description AS description, m.name AS memberName, m.member_no AS memberNo,
-              t.cancelled AS cancelled,
-              (SELECT COALESCE(SUM(${signedAmountSql('x')}), 0)
-                 FROM transactions x
-                WHERE x.member_id = t.member_id
-                  AND (x.date < t.date OR (x.date = t.date AND x.id <= t.id))) AS balanceAfter
-         FROM transactions t
-         JOIN members m ON m.id = t.member_id
-        WHERE t.id = ?`,
-      Number(id)
-    ).then(setData);
-  }, [db, id]);
 
   async function exportPdf() {
     if (!data) return;
     setError('');
     setBusy(true);
     try {
-      const html = receiptHtml(data);
+      const html = receiptHtml(data, club);
 
       if (Platform.OS === 'web') {
         // Browser: open the receipt in a new tab and show the print window
@@ -72,13 +67,11 @@ export default function ReceiptScreen() {
         await Print.printAsync({ uri });
       }
     } catch (e) {
-      setError('Κάτι πήγε στραβά: ' + String(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
   }
-
-  if (!data) return <Loading />;
 
   return (
     <Screen>
@@ -87,14 +80,12 @@ export default function ReceiptScreen() {
       <View style={styles.paper}>
         <View style={styles.topBar} />
         {data.cancelled ? <Text style={styles.cancelled}>ΑΚΥΡΩΜΕΝΗ</Text> : null}
-        <Text style={styles.club}>{CLUB.name.trim()}</Text>
-        {CLUB.address ? <Text style={styles.clubSub}>{CLUB.address}</Text> : null}
-        {CLUB.afm ? (
-          <Text style={styles.clubSub}>
-            ΑΦΜ {CLUB.afm}
-            {CLUB.doy ? ` · ${CLUB.doy}` : ''}
+        <Text style={styles.club}>{club.name.trim()}</Text>
+        {clubLines(club).map((line) => (
+          <Text key={line} style={styles.clubSub}>
+            {line}
           </Text>
-        ) : null}
+        ))}
 
         <Text style={styles.title}>ΑΠΟΔΕΙΞΗ ΕΙΣΠΡΑΞΗΣ</Text>
         <Text style={styles.no}>
@@ -103,13 +94,13 @@ export default function ReceiptScreen() {
 
         <View style={styles.amountBox}>
           <Text style={styles.amountLabel}>Ποσό</Text>
-          <Text style={styles.amount}>{euro(data.amount)}</Text>
+          <Text style={styles.amount}>{euro(data.amountCents)}</Text>
         </View>
 
         <Row label="Ελήφθη από" value={data.memberName} bold />
         {data.memberNo ? <Row label="Αρ. μητρώου" value={data.memberNo} /> : null}
         <Row label="Αιτιολογία" value={data.description || 'Πληρωμή'} />
-        <Row label="Κατάσταση" value={balanceText(data.balanceAfter)} />
+        <Row label="Κατάσταση" value={balanceText(data.balanceAfterCents)} />
       </View>
 
       {error ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{error}</Banner> : null}

@@ -1,5 +1,19 @@
 // Display helpers (they only change how things look, never what is stored)
 
+// Money is stored in cents (whole numbers), so sums are always exact.
+// 123450 -> "1.234,50 €", -5000 -> "-50,00 €"
+export function euro(cents: number): string {
+  const abs = Math.abs(Math.round(cents));
+  const whole = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const dec = String(abs % 100).padStart(2, '0');
+  return `${cents < 0 ? '-' : ''}${whole},${dec} €`;
+}
+
+// Cents to what goes in an amount input box: 1250 -> "12,50"
+export function centsToInput(cents: number): string {
+  return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`;
+}
+
 // "6912345678" -> "691 234 5678", "+306912345678" -> "+30 691 234 5678"
 export function formatPhone(phone: string | null | undefined): string {
   if (!phone) return '';
@@ -26,8 +40,28 @@ export function initials(name: string): string {
 }
 
 // Greek capitals are written without accents: "Ιστορικό κινήσεων" -> "ΙΣΤΟΡΙΚΟ ΚΙΝΗΣΕΩΝ"
-// (CSS/RN textTransform: 'uppercase' keeps the accents, which is wrong in Greek)
+// (textTransform: 'uppercase' keeps the accents, which is wrong in Greek)
 export function upperNoAccents(s: string): string {
-  // Removes only the stress mark (U+0301) and keeps the diaeresis: "\u0399\u03c3\u03c4\u03b9\u03bf\u03c0\u03bb\u03bf\u03ca\u03ba\u03cc\u03c2" -> "\u0399\u03a3\u03a4\u0399\u039f\u03a0\u039b\u039f\u03aa\u039a\u039f\u03a3"
-  return s.normalize('NFD').replace(/\u0301/g, '').toUpperCase().normalize('NFC');
+  // Removes only the stress mark (U+0301) and keeps the diaeresis: "Ιστιοπλοϊκός" -> "ΙΣΤΙΟΠΛΟΪΚΟΣ"
+  return s.normalize('NFD').replace(/́/g, '').toUpperCase().normalize('NFC');
+}
+
+// For searching: no accents, no case. "Μαρία" and "μαρια" both become "μαρια"
+export function searchKey(s: string): string {
+  return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+// Sorts Greek names correctly (accents and case ignored): Άννα, Βασίλης, Γιώργος
+export function compareNames(a: string, b: string): number {
+  return a.localeCompare(b, 'el', { sensitivity: 'base' });
+}
+
+// Escapes text for HTML / XML, so names with < > & " ' can't break the document
+export function escapeXml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }

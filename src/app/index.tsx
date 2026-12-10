@@ -1,17 +1,18 @@
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Text, TextInput, View } from 'react-native';
-import { Avatar, HeaderButton } from '../components/ui/bits';
-import Button from '../components/ui/Button';
-import EmptyState from '../components/ui/EmptyState';
-import Icon from '../components/ui/Icon';
-import ListRow from '../components/ui/ListRow';
-import { listContent } from '../components/ui/Screen';
-import SegmentedControl from '../components/ui/SegmentedControl';
-import { upperNoAccents } from '../lib/format';
-import { MEMBERS_WITH_BALANCE_SQL, MemberWithBalance, euro } from '../db/database';
-import { balanceColor, balanceLabel, makeStyles, MAX_WIDTH, radius, spacing, type, useTheme } from '../theme';
+import Banner from '@/components/ui/Banner';
+import { Avatar, HeaderButton } from '@/components/ui/bits';
+import Button from '@/components/ui/Button';
+import EmptyState from '@/components/ui/EmptyState';
+import Icon from '@/components/ui/Icon';
+import ListRow from '@/components/ui/ListRow';
+import { listContent } from '@/components/ui/Screen';
+import SegmentedControl from '@/components/ui/SegmentedControl';
+import { listMembersWithBalance } from '@/db/queries';
+import { useFocusQuery } from '@/hooks/useFocusQuery';
+import { euro, searchKey, upperNoAccents } from '@/lib/format';
+import { balanceColor, balanceLabel, makeStyles, MAX_WIDTH, radius, spacing, type, useTheme } from '@/theme';
 
 type Filter = 'active' | 'debtors' | 'inactive';
 
@@ -22,34 +23,33 @@ const EMPTY: Record<Filter, { title: string; text: string }> = {
 };
 
 export default function MembersScreen() {
-  const db = useSQLiteContext();
   const router = useRouter();
   const styles = useStyles();
   const { colors } = useTheme();
-  const [members, setMembers] = useState<MemberWithBalance[]>([]);
-  const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('active');
 
-  // Reload the list every time this screen is shown
-  useFocusEffect(
-    useCallback(() => {
-      db.getAllAsync<MemberWithBalance>(MEMBERS_WITH_BALANCE_SQL).then((rows) => {
-        setMembers(rows);
-        setLoaded(true);
-      });
-    }, [db])
-  );
+  // Reloads every time this screen is shown
+  const query = useFocusQuery(listMembersWithBalance);
+  const members = query.data ?? [];
+  const loaded = query.data !== undefined;
 
   const activeMembers = members.filter((m) => m.active === 1);
   const inactiveMembers = members.filter((m) => m.active !== 1);
-  const debtors = activeMembers.filter((m) => m.balance > 0);
-  const totalOwed = debtors.reduce((sum, m) => sum + m.balance, 0);
+  const debtors = activeMembers.filter((m) => m.balance_cents > 0);
+  const totalOwed = debtors.reduce((sum, m) => sum + m.balance_cents, 0);
+  // Deactivated members can still owe money: shown separately so it is not forgotten
+  const inactiveOwed = inactiveMembers.reduce((sum, m) => sum + Math.max(0, m.balance_cents), 0);
 
   const byFilter = filter === 'active' ? activeMembers : filter === 'debtors' ? debtors : inactiveMembers;
-  const q = search.trim().toLowerCase();
+  // Search ignores accents and case: "μαρια" finds "Μαρία"
+  const q = searchKey(search.trim());
+  const qDigits = q.replace(/\D/g, '');
   const shown = byFilter.filter(
-    (m) => m.name.toLowerCase().includes(q) || (m.member_no ?? '').toLowerCase().includes(q)
+    (m) =>
+      searchKey(m.name).includes(q) ||
+      searchKey(m.member_no ?? '').includes(q) ||
+      (qDigits.length >= 3 && (m.phone ?? '').replace(/\D/g, '').includes(qDigits))
   );
 
   return (
@@ -75,7 +75,16 @@ export default function MembersScreen() {
                 <View style={styles.statDivider} />
                 <Stat value={debtors.length} label="χρωστάνε" />
               </View>
+              {inactiveOwed > 0 ? (
+                <Text style={styles.inactiveOwed}>+ {euro(inactiveOwed)} από ανενεργά μέλη</Text>
+              ) : null}
             </View>
+
+            {query.error ? (
+              <Banner tone="danger" title="Η λίστα δεν φορτώθηκε">
+                {query.error.message}
+              </Banner>
+            ) : null}
 
             <SegmentedControl
               value={filter}
@@ -91,7 +100,7 @@ export default function MembersScreen() {
               <Icon name="search" size={20} color={colors.textFaint} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Αναζήτηση με όνομα ή αριθμό μητρώου"
+                placeholder="Αναζήτηση με όνομα, Α.Μ. ή τηλέφωνο"
                 placeholderTextColor={colors.textFaint}
                 value={search}
                 onChangeText={setSearch}
@@ -123,10 +132,10 @@ export default function MembersScreen() {
               onPress={() => router.push({ pathname: '/member/[id]', params: { id: String(item.id) } })}
               right={
                 <View style={styles.balanceBox}>
-                  <Text style={[styles.balance, { color: balanceColor(colors, item.balance) }]}>
-                    {euro(Math.abs(item.balance))}
+                  <Text style={[styles.balance, { color: balanceColor(colors, item.balance_cents) }]}>
+                    {euro(Math.abs(item.balance_cents))}
                   </Text>
-                  <Text style={styles.balanceLabel}>{balanceLabel(item.balance)}</Text>
+                  <Text style={styles.balanceLabel}>{balanceLabel(item.balance_cents)}</Text>
                 </View>
               }
             />
@@ -161,6 +170,7 @@ const useStyles = makeStyles((c) => ({
   stat: { alignItems: 'center', paddingHorizontal: spacing.lg },
   statValue: { ...type.heading, ...type.amount, color: c.onHero },
   statLabel: { ...type.caption, color: c.onHeroMuted },
+  inactiveOwed: { ...type.caption, color: c.onHeroMuted, marginTop: spacing.sm },
   statDivider: { width: 1, height: 28, backgroundColor: c.onHeroMuted, opacity: 0.5 },
   search: {
     flexDirection: 'row',

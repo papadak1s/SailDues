@@ -7,7 +7,17 @@ import {
   validateName,
   validateNewPassword,
   validatePhone,
-} from '../validation';
+  validateUsername,
+} from '@/lib/validation';
+
+describe('validateUsername', () => {
+  it('accepts Latin letters, digits, dot, dash, underscore', () => {
+    expect(validateUsername('club.admin_1')).toBeNull();
+  });
+  it.each(['ab', 'με ελληνικά', 'a b c', 'admin!'])('rejects "%s"', (u) => {
+    expect(validateUsername(u)).not.toBeNull();
+  });
+});
 
 describe('validateName', () => {
   it('accepts Greek and Latin names', () => {
@@ -31,6 +41,9 @@ describe('validateName', () => {
 describe('validateEmail', () => {
   it('accepts a normal email', () => {
     expect(validateEmail('info@example.com')).toBeNull();
+  });
+  it('is optional (empty is OK)', () => {
+    expect(validateEmail('  ')).toBeNull();
   });
   it.each(['giorgos.gmail.com', 'giorgos@gmail', 'a b@example.com', '@example.com'])('rejects %s', (email) => {
     expect(validateEmail(email)).not.toBeNull();
@@ -59,9 +72,12 @@ describe('validateMemberNo', () => {
 
 describe('parseAmount', () => {
   it('accepts comma and dot decimals', () => {
-    expect(parseAmount('12,50')).toEqual({ ok: true, value: 12.5 });
-    expect(parseAmount('12.5')).toEqual({ ok: true, value: 12.5 });
-    expect(parseAmount('200')).toEqual({ ok: true, value: 200 });
+    expect(parseAmount('12,50')).toEqual({ ok: true, cents: 1250 });
+    expect(parseAmount('12.5')).toEqual({ ok: true, cents: 1250 });
+    expect(parseAmount('200')).toEqual({ ok: true, cents: 20000 });
+    expect(parseAmount('0,07')).toEqual({ ok: true, cents: 7 });
+    // 1.15 * 100 is 114.99999999999999 in floating point; cents are computed from the digits instead
+    expect(parseAmount('1,15')).toEqual({ ok: true, cents: 115 });
   });
   it.each(['', '0', '0,00', '-5', 'abc', '1,234', '12,345', '1.234,50'])('rejects "%s"', (raw) => {
     expect(parseAmount(raw).ok).toBe(false);

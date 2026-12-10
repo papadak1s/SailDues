@@ -1,8 +1,11 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { useAuth } from '../lib/auth';
-import { LIMITS, validateEmail, validateMemberNo, validateName, validatePhone } from '../lib/validation';
-import { spacing } from '../theme';
+import { memberNoTaken } from '@/db/queries';
+import { errorMessage } from '@/hooks/useAction';
+import { useAuth } from '@/lib/auth';
+import { LIMITS, validateEmail, validateMemberNo, validateName, validatePhone } from '@/lib/validation';
+import { spacing } from '@/theme';
+import Banner from './ui/Banner';
 import { SectionTitle } from './ui/bits';
 import Button from './ui/Button';
 import Card from './ui/Card';
@@ -31,8 +34,10 @@ export default function MemberForm({ initial, memberId, saveLabel, onSave }: Pro
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   async function save() {
+    setSaveError('');
     setBusy(true);
     try {
       const e: Errors = {
@@ -44,12 +49,7 @@ export default function MemberForm({ initial, memberId, saveLabel, onSave }: Pro
 
       // The member number must be unique (ignoring the member being edited)
       if (!e.memberNo && memberNo.trim()) {
-        const exists = await db.getFirstAsync(
-          'SELECT id FROM members WHERE member_no = ? AND id != ?',
-          memberNo.trim(),
-          memberId ?? -1
-        );
-        if (exists) e.memberNo = 'Υπάρχει ήδη μέλος με αυτόν τον αριθμό μητρώου.';
+        if (await memberNoTaken(db, memberNo.trim(), memberId)) e.memberNo = 'Υπάρχει ήδη μέλος με αυτόν τον αριθμό μητρώου.';
       }
 
       // The admin must confirm with their password
@@ -69,6 +69,8 @@ export default function MemberForm({ initial, memberId, saveLabel, onSave }: Pro
         phone: phone.replace(/[\s-]/g, ''),
         email: email.trim().toLowerCase(),
       });
+    } catch (err) {
+      setSaveError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -110,7 +112,7 @@ export default function MemberForm({ initial, memberId, saveLabel, onSave }: Pro
         />
         <TextField
           label="Email"
-          required
+          hint="Προαιρετικό"
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
@@ -138,6 +140,8 @@ export default function MemberForm({ initial, memberId, saveLabel, onSave }: Pro
           containerStyle={{ marginTop: 0 }}
         />
       </Card>
+
+      {saveError ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{saveError}</Banner> : null}
 
       <Button title={saveLabel} icon="check" onPress={save} loading={busy} style={{ marginTop: spacing.xl }} />
     </Screen>

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { useAuth } from '../lib/auth';
-import { LIMITS } from '../lib/validation';
-import { makeStyles, radius, spacing, type, useTheme } from '../theme';
+import { errorMessage } from '@/hooks/useAction';
+import { useAuth } from '@/lib/auth';
+import { LIMITS } from '@/lib/validation';
+import { makeStyles, radius, spacing, type, useTheme } from '@/theme';
 import Button from './ui/Button';
 import Icon from './ui/Icon';
 import TextField from './ui/TextField';
@@ -47,6 +48,8 @@ export default function PasswordConfirm({ title, message, confirmLabel, danger, 
         return;
       }
       await onConfirm(reason.trim());
+    } catch (e) {
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

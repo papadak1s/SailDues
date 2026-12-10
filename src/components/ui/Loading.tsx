@@ -1,5 +1,5 @@
 import { ActivityIndicator, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { useTheme } from '@/theme';
 
 // Full-screen spinner while a screen loads its data
 export default function Loading() {

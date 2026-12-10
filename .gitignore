@@ -36,8 +36,13 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-example
 
 # generated native folders
 /ios
 /android
+
+# the original Expo template, kept locally for reference
+example/
+
+# local Claude Code settings
+.claude/

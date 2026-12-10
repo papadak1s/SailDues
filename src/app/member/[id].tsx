@@ -1,65 +1,59 @@
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { FlatList, Linking, Platform, Pressable, Text, View } from 'react-native';
-import PasswordConfirm from '../../components/PasswordConfirm';
-import Banner from '../../components/ui/Banner';
-import { Avatar, HeaderButton, SectionTitle } from '../../components/ui/bits';
-import Button from '../../components/ui/Button';
-import Card from '../../components/ui/Card';
-import EmptyState from '../../components/ui/EmptyState';
-import Icon, { IconName } from '../../components/ui/Icon';
-import ListRow from '../../components/ui/ListRow';
-import Loading from '../../components/ui/Loading';
-import { listContent } from '../../components/ui/Screen';
-import { useToast } from '../../components/ui/Toast';
-import { CLUB } from '../../config/club';
-import { Member, Transaction, euro, isoToGR } from '../../db/database';
-import { formatPhone, upperNoAccents } from '../../lib/format';
-import { balanceColor, balanceLabel, makeStyles, radius, spacing, type, useTheme } from '../../theme';
+import PasswordConfirm from '@/components/PasswordConfirm';
+import Banner from '@/components/ui/Banner';
+import { Avatar, HeaderButton, SectionTitle } from '@/components/ui/bits';
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import EmptyState from '@/components/ui/EmptyState';
+import Icon, { IconName } from '@/components/ui/Icon';
+import ListRow from '@/components/ui/ListRow';
+import QueryState, { idParam } from '@/components/ui/QueryState';
+import { listContent } from '@/components/ui/Screen';
+import { useToast } from '@/components/ui/Toast';
+import { getMember, getMemberBalance, listMemberTransactions, setMemberActive, type TransactionRow } from '@/db/queries';
+import type { Member } from '@/db/types';
+import { errorMessage } from '@/hooks/useAction';
+import { useClub } from '@/hooks/useClub';
+import { useFocusQuery } from '@/hooks/useFocusQuery';
+import { isoToGR } from '@/lib/dates';
+import { euro, formatPhone, upperNoAccents } from '@/lib/format';
+import { balanceColor, balanceLabel, makeStyles, radius, spacing, type, useTheme } from '@/theme';
 
-// A transaction plus the username of the admin who entered it
-type TransactionRow = Transaction & { created_by_name: string | null };
+type MemberData = { member: Member; transactions: TransactionRow[]; balance: number };
 
 export default function MemberScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const memberId = idParam(useLocalSearchParams<{ id: string }>().id);
+
+  // Reloads every time we come back to this screen (e.g. after a new payment)
+  const query = useFocusQuery(async (db): Promise<MemberData | null> => {
+    const member = memberId === null ? null : await getMember(db, memberId);
+    if (!member) return null;
+    const [transactions, balance] = await Promise.all([
+      listMemberTransactions(db, member.id),
+      getMemberBalance(db, member.id), // the same SQL as the members list, so they always agree
+    ]);
+    return { member, transactions, balance };
+  }, memberId ?? -1);
+
+  return (
+    <QueryState query={query} notFound="Το μέλος δεν βρέθηκε">
+      {(data) => <MemberView {...data} reload={query.reload} />}
+    </QueryState>
+  );
+}
+
+function MemberView({ member, transactions, balance, reload }: MemberData & { reload: () => Promise<void> }) {
   const db = useSQLiteContext();
   const router = useRouter();
   const toast = useToast();
+  const club = useClub();
   const styles = useStyles();
   const { colors } = useTheme();
-  const [member, setMember] = useState<Member | null>(null);
-  const [transactions, setTransactions] = useState<TransactionRow[]>([]);
   const [confirming, setConfirming] = useState(false); // deactivate / reactivate box
 
-  const load = useCallback(async () => {
-    setMember(await db.getFirstAsync<Member>('SELECT * FROM members WHERE id = ?', Number(id)));
-    setTransactions(
-      await db.getAllAsync<TransactionRow>(
-        `SELECT t.*, a.username AS created_by_name
-           FROM transactions t
-           LEFT JOIN admins a ON a.id = t.created_by
-          WHERE t.member_id = ?
-          ORDER BY t.date DESC, t.id DESC`,
-        Number(id)
-      )
-    );
-  }, [db, id]);
-
-  // Reload every time we come back to this screen (e.g. after a new payment)
-  useFocusEffect(
-    useCallback(() => {
-      load();
-    }, [load])
-  );
-
-  if (!member) return <Loading />;
-
-  // Cancelled transactions don't count
-  const balance = transactions.reduce(
-    (sum, t) => (t.cancelled ? sum : sum + (t.type === 'charge' ? t.amount : -t.amount)),
-    0
-  );
   const color = balanceColor(colors, balance);
   const active = member.active === 1;
 
@@ -67,18 +61,27 @@ export default function MemberScreen() {
     if (!member?.phone) return;
     const text =
       balance > 0
-        ? `Καλησπέρα, σας υπενθυμίζουμε ότι η οφειλή σας προς ${CLUB.name.trim()} είναι ${euro(balance)}. Ευχαριστούμε!`
+        ? `Καλησπέρα, σας υπενθυμίζουμε ότι η οφειλή σας προς ${club.name.trim()} είναι ${euro(balance)}. Ευχαριστούμε!`
         : '';
     // iOS separates the body with "&", Android and browsers with "?"
     const sep = Platform.OS === 'ios' ? '&' : '?';
-    Linking.openURL(`sms:${member.phone}${text ? `${sep}body=${encodeURIComponent(text)}` : ''}`);
+    open(`sms:${member.phone}${text ? `${sep}body=${encodeURIComponent(text)}` : ''}`);
+  }
+
+  // Opens the phone / SMS / email app; some devices (e.g. a PC without a mail app) have none
+  function open(url: string) {
+    Linking.openURL(url).catch(() => toast('Δεν βρέθηκε εφαρμογή για αυτή την ενέργεια σε αυτή τη συσκευή', 'error'));
   }
 
   async function toggleActive() {
-    await db.runAsync('UPDATE members SET active = ? WHERE id = ?', active ? 0 : 1, member!.id);
-    setConfirming(false);
-    toast(active ? 'Το μέλος απενεργοποιήθηκε' : 'Το μέλος ενεργοποιήθηκε ξανά');
-    await load();
+    try {
+      await setMemberActive(db, member.id, !active);
+      setConfirming(false);
+      toast(active ? 'Το μέλος απενεργοποιήθηκε' : 'Το μέλος ενεργοποιήθηκε ξανά');
+      await reload();
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
   }
 
   const newTransaction = (type: 'charge' | 'payment') =>
@@ -130,13 +133,13 @@ export default function MemberScreen() {
               {member.phone || member.email ? (
                 <View style={styles.contactRow}>
                   {member.phone ? (
-                    <Contact icon="call" label="Κλήση" onPress={() => Linking.openURL(`tel:${member.phone}`)} />
+                    <Contact icon="call" label="Κλήση" onPress={() => open(`tel:${member.phone}`)} />
                   ) : null}
                   {member.phone ? (
                     <Contact icon="sms" label={balance > 0 ? 'Υπενθύμιση' : 'SMS'} onPress={sms} />
                   ) : null}
                   {member.email ? (
-                    <Contact icon="mail" label="Email" onPress={() => Linking.openURL(`mailto:${member.email}`)} />
+                    <Contact icon="mail" label="Email" onPress={() => open(`mailto:${member.email}`)} />
                   ) : null}
                 </View>
               ) : null}
@@ -181,7 +184,7 @@ export default function MemberScreen() {
                     cancelled && styles.strike,
                   ]}
                 >
-                  {isCharge ? '+' : '−'} {euro(item.amount)}
+                  {isCharge ? '+' : '−'} {euro(item.amount_cents)}
                 </Text>
               }
             />
@@ -195,7 +198,8 @@ export default function MemberScreen() {
                 title={active ? 'Απενεργοποίηση μέλους' : 'Επανενεργοποίηση μέλους'}
                 message={
                   active
-                    ? `Το μέλος «${member.name}» θα κρυφτεί από τη λίστα και δεν θα παίρνει μαζικές χρεώσεις. Οι κινήσεις και οι αποδείξεις του μένουν. Μπορείς να το επανενεργοποιήσεις όποτε θέλεις.`
+                    ? `Το μέλος «${member.name}» θα κρυφτεί από τη λίστα και δεν θα παίρνει μαζικές χρεώσεις. Οι κινήσεις και οι αποδείξεις του μένουν. Μπορείς να το επανενεργοποιήσεις όποτε θέλεις.` +
+                      (balance > 0 ? `\n\nΠροσοχή: το μέλος χρωστάει ακόμα ${euro(balance)}.` : '')
                     : `Το μέλος «${member.name}» θα εμφανίζεται ξανά στη λίστα.`
                 }
                 confirmLabel={active ? 'Απενεργοποίηση' : 'Επανενεργοποίηση'}

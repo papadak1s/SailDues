@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
-import { todayGR } from '../../db/database';
-import { formatDateInput } from '../../lib/format';
-import { makeStyles, radius, spacing, type } from '../../theme';
+import { todayGR } from '@/lib/dates';
+import { formatDateInput } from '@/lib/format';
+import { makeStyles, radius, spacing, type } from '@/theme';
 import TextField from './TextField';
 
 type Props = { value: string; onChange: (v: string) => void; label?: string; error?: string | null };

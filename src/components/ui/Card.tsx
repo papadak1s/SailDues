@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { StyleProp, View, ViewStyle } from 'react-native';
-import { makeStyles, radius, spacing } from '../../theme';
+import { makeStyles, radius, spacing } from '@/theme';
 
 // A white (or dark) rounded box with a soft border
 export default function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {

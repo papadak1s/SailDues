@@ -1,32 +1,28 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { Text } from 'react-native';
-import PasswordConfirm from '../components/PasswordConfirm';
-import Banner from '../components/ui/Banner';
-import { SectionTitle } from '../components/ui/bits';
-import ListRow from '../components/ui/ListRow';
-import Screen from '../components/ui/Screen';
-import { useToast } from '../components/ui/Toast';
-import { grToISO, isoToGR, MEMBERS_WITH_BALANCE_SQL, MemberWithBalance, todayGR } from '../db/database';
-import { useAuth } from '../lib/auth';
-import { Backup, buildBackup, parseBackup, restoreBackup } from '../lib/backup';
-import { pickTextFile, saveFile } from '../lib/files';
-import { buildXlsx } from '../lib/xlsx';
-import { makeStyles, spacing, type } from '../theme';
+import PasswordConfirm from '@/components/PasswordConfirm';
+import Banner from '@/components/ui/Banner';
+import { SectionTitle } from '@/components/ui/bits';
+import ListRow from '@/components/ui/ListRow';
+import Screen from '@/components/ui/Screen';
+import { useToast } from '@/components/ui/Toast';
+import { getSetting, listMembersWithBalance, listTransactionsForExport, SETTING } from '@/db/queries';
+import { useFocusQuery } from '@/hooks/useFocusQuery';
+import { useAuth } from '@/lib/auth';
+import { Backup, buildBackup, markBackupDone, parseBackup, restoreBackup } from '@/lib/backup';
+import { daysBetween, isoToGR, todayISO } from '@/lib/dates';
+import { pickTextFile, saveFile } from '@/lib/files';
+import { buildXlsx } from '@/lib/xlsx';
+import { makeStyles, spacing, type } from '@/theme';
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-type TransactionExportRow = {
-  date: string;
-  member_name: string;
-  member_no: string | null;
-  type: 'charge' | 'payment';
-  amount: number;
-  description: string | null;
-  receipt_no: number | null;
-  cancelled: number;
-  created_by_name: string | null;
-};
+// Remind the club to make a new backup after this many days
+const BACKUP_REMINDER_DAYS = 30;
+
+// Excel shows euros: 1250 cents -> 12.5
+const toEuros = (cents: number) => cents / 100;
 
 export default function DataScreen() {
   const db = useSQLiteContext();
@@ -36,7 +32,8 @@ export default function DataScreen() {
   const [error, setError] = useState('');
   const [pending, setPending] = useState<Backup | null>(null); // backup waiting for confirmation
 
-  const today = grToISO(todayGR());
+  const today = todayISO();
+  const lastBackup = useFocusQuery((d) => getSetting(d, SETTING.lastBackupAt));
 
   // Runs an action and shows its result as a toast, or the error in a red box
   async function run(action: () => Promise<string>) {
@@ -53,6 +50,8 @@ export default function DataScreen() {
     run(async () => {
       const b = await buildBackup(db);
       await saveFile(`saildues-backup-${today}.json`, JSON.stringify(b, null, 2), 'application/json');
+      await markBackupDone(db);
+      await lastBackup.reload();
       return `Αντίγραφο: ${b.members.length} μέλη, ${b.transactions.length} κινήσεις`;
     });
 
@@ -74,9 +73,7 @@ export default function DataScreen() {
 
   const exportMembers = () =>
     run(async () => {
-      const rows = await db.getAllAsync<MemberWithBalance & { email: string | null }>(
-        `SELECT x.*, m.email FROM (${MEMBERS_WITH_BALANCE_SQL}) x JOIN members m ON m.id = x.id ORDER BY x.name`
-      );
+      const rows = await listMembersWithBalance(db);
       const xlsx = buildXlsx(
         'Μέλη',
         [
@@ -87,7 +84,7 @@ export default function DataScreen() {
           { header: 'Κατάσταση', width: 12 },
           { header: 'Υπόλοιπο (θετικό = οφειλή)', money: true, width: 26 },
         ],
-        rows.map((m) => [m.member_no, m.name, m.phone, m.email, m.active ? 'Ενεργό' : 'Ανενεργό', m.balance])
+        rows.map((m) => [m.member_no, m.name, m.phone, m.email, m.active ? 'Ενεργό' : 'Ανενεργό', toEuros(m.balance_cents)])
       );
       await saveFile(`saildues-meli-${today}.xlsx`, xlsx, XLSX_MIME);
       return `Εξήχθησαν ${rows.length} μέλη`;
@@ -95,14 +92,7 @@ export default function DataScreen() {
 
   const exportTransactions = () =>
     run(async () => {
-      const rows = await db.getAllAsync<TransactionExportRow>(
-        `SELECT t.date, m.name AS member_name, m.member_no, t.type, t.amount, t.description,
-                t.receipt_no, t.cancelled, a.username AS created_by_name
-           FROM transactions t
-           JOIN members m ON m.id = t.member_id
-           LEFT JOIN admins a ON a.id = t.created_by
-          ORDER BY t.date, t.id`
-      );
+      const rows = await listTransactionsForExport(db);
       const xlsx = buildXlsx(
         'Κινήσεις',
         [
@@ -121,7 +111,7 @@ export default function DataScreen() {
           t.member_name,
           t.member_no,
           t.type === 'charge' ? 'Χρέωση' : 'Πληρωμή',
-          t.amount,
+          toEuros(t.amount_cents),
           t.description,
           t.receipt_no,
           t.cancelled ? 'Ναι' : '',
@@ -136,9 +126,15 @@ export default function DataScreen() {
     <Screen>
       <SectionTitle>Αντίγραφο ασφαλείας</SectionTitle>
       <Text style={styles.help}>
-        Όλα τα δεδομένα είναι αποθηκευμένα μόνο σε αυτή τη συσκευή. Κάνε τακτικά αντίγραφο και στείλε το στον εαυτό
-        σου (email, Drive). Αν χαθεί η συσκευή, τα δεδομένα επανέρχονται από αυτό το αρχείο.
+        Όλα τα δεδομένα είναι αποθηκευμένα μόνο σε αυτή τη συσκευή (στον browser, αν χρησιμοποιείς την ιστοσελίδα).
+        Κάνε τακτικά αντίγραφο και φύλαξέ το σε ασφαλές σημείο. Αν χαθεί η συσκευή ή καθαριστούν τα δεδομένα του
+        browser, τα δεδομένα επανέρχονται μόνο από αυτό το αρχείο.
       </Text>
+      <BackupStatus lastIso={lastBackup.data} />
+      <Banner tone="info" style={styles.banner}>
+        Το αρχείο περιέχει προσωπικά δεδομένα μελών (ονόματα, τηλέφωνα, email). Μην το κοινοποιείς και μην το αφήνεις
+        σε κοινόχρηστους φακέλους.
+      </Banner>
       <ListRow icon="backup" title="Δημιουργία αντιγράφου" subtitle="Αποθήκευση όλων σε αρχείο JSON" onPress={exportBackup} />
       <ListRow icon="restore" title="Επαναφορά από αρχείο" subtitle="Αντικαθιστά τα τωρινά δεδομένα" onPress={pickBackup} />
 
@@ -163,6 +159,28 @@ export default function DataScreen() {
   );
 }
 
+// "Τελευταίο αντίγραφο: πριν από 12 ημέρες", in yellow when it is too old
+function BackupStatus({ lastIso }: { lastIso: string | null | undefined }) {
+  const styles = useStyles();
+  if (lastIso === undefined) return null; // still loading
+  if (lastIso === null) {
+    return (
+      <Banner tone="warning" style={styles.banner}>
+        Δεν έχει γίνει ακόμα αντίγραφο ασφαλείας από αυτή τη συσκευή.
+      </Banner>
+    );
+  }
+  const days = daysBetween(lastIso);
+  const when = days <= 0 ? 'σήμερα' : days === 1 ? 'χθες' : `πριν από ${days} ημέρες`;
+  return (
+    <Banner tone={days > BACKUP_REMINDER_DAYS ? 'warning' : 'success'} style={styles.banner}>
+      {`Τελευταίο αντίγραφο: ${when} (${isoToGR(lastIso.slice(0, 10))}).` +
+        (days > BACKUP_REMINDER_DAYS ? ' Καλό είναι να κάνεις νέο.' : '')}
+    </Banner>
+  );
+}
+
 const useStyles = makeStyles((c) => ({
   help: { ...type.caption, color: c.textMuted, marginBottom: spacing.md, lineHeight: 19 },
+  banner: { marginBottom: spacing.md },
 }));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { buildXlsx, colName, crc32 } from '../xlsx';
+import { buildXlsx, colName, crc32 } from '@/lib/xlsx';
 
 // Reads the files back out of our stored (uncompressed) zip
 function unzip(bytes: Uint8Array): Record<string, string> {

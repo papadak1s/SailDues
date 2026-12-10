@@ -14,28 +14,37 @@ browser from one Expo / React Native codebase, with all data stored locally on t
 
 These credentials are public on purpose so anyone can try the demo. While the default password is
 in use the app shows a warning in Settings. **For real use, change it right away** from
-Ρυθμίσεις > Αλλαγή κωδικού.
+Ρυθμίσεις > Αλλαγή κωδικού (the username can be changed too, from Ρυθμίσεις > Όνομα χρήστη).
 
-The club details on receipts (`src/config/club.ts`) are fictional demo values.
+The club details printed on receipts start as fictional demo values and are changed in the app
+from Ρυθμίσεις > Στοιχεία ομίλου (no rebuild needed).
 
 ## Features
 
-- Single administrator login with salted SHA-256 password hash, lockout after failed attempts,
-  and in-app password change
-- Members: add, edit, deactivate / reactivate, search by name or member number
+- Single administrator login. Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes (older
+  SHA-256 hashes are upgraded automatically at login); the lockout after failed attempts survives
+  a page reload; password and username can be changed in the app
+- Money is stored in cents (whole numbers), so balances are always exact
+- Members: add, edit, deactivate / reactivate, search by name, member number or phone
+  (accents and case ignored), Greek alphabetical order
 - Filters: active members, debtors, inactive members, with the total amount owed
+  (and what deactivated members still owe)
 - Charges from fixed plans (1 month, 3 months, annual) with editable prices, or a custom amount
-- Bulk charge of all active members (e.g. the annual fee) in one step
+- Bulk charge of all active members (e.g. the annual fee) in one step, with a warning if the same
+  charge was already made and a one-step cancel of the whole bulk charge
 - Payments with automatically numbered PDF receipts (print or share)
 - Cancelling a transaction instead of deleting it, so receipt numbering stays intact
 - Call / SMS reminder / email buttons on each member
-- Backup to a JSON file and restore from it
+- Backup to a JSON file and restore from it; every record is checked before anything is replaced,
+  and the app shows when the last backup was made
 - Excel (.xlsx) export of members and transactions, one field per column, generated without libraries
 - Input validation (names, email, phone, amounts, dates) with unit tests
 - Destructive actions confirmed with the admin password
 - Light and dark mode, shared design system (theme + reusable components), native icons
   (SF Symbols on iOS, Material Symbols on Android and web), toasts, empty states, loading states
 - Responsive layout: a centered column on desktop browsers
+- Error handling: friendly screens for crashes, missing records and a database that cannot open
+  (e.g. the web app already open in another tab), and a message for every failed save
 
 ## Tech stack
 
@@ -63,10 +72,13 @@ app open at a time.
 ## Tests and checks
 
 ```bash
-npm test            # unit tests (validation, dates, Excel export, backup parsing)
-npx tsc --noEmit    # type check
+npm test            # unit and database tests
+npm run typecheck   # type check
 npx expo lint       # lint
 ```
+
+The database tests run the app's real SQL and migrations against Node's built-in SQLite
+(Node 22.13 or newer). GitHub Actions runs all three checks on every push (`.github/workflows/ci.yml`).
 
 ## Build an Android APK
 
@@ -99,12 +111,14 @@ Other hosts need the same two headers:
 ```
 src/
   app/          screens (Expo Router routes)
-  components/   shared UI (member form, password confirmation)
+  components/   shared UI (member form, plan picker, password confirmation, error screens)
     ui/         design system: Button, Card, TextField, ListRow, Banner, Toast, Icon...
+  hooks/        data loading (useFocusQuery), save actions with errors (useAction), club details
   theme/        colors (light and dark), spacing, text styles
-  config/       club details printed on receipts
-  db/           database schema, migrations and helpers
-  lib/          auth, validation, backup, Excel export, file helpers, receipt HTML
+  config/       demo club details (the starting values)
+  db/           migrations, table types, and every SQL query of the app (queries.ts)
+    __tests__/  database tests
+  lib/          auth, password hashing, validation, dates, formatting, backup, Excel, receipt HTML
     __tests__/  unit tests
 scripts/
   make-icons.js draws the app icon, splash and favicon (node scripts/make-icons.js)

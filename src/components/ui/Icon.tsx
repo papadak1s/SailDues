@@ -1,6 +1,6 @@
 import { SymbolView } from 'expo-symbols';
 import { ColorValue, StyleProp, ViewStyle } from 'react-native';
-import { useTheme } from '../../theme';
+import { useTheme } from '@/theme';
 
 // Each app icon with its name on iOS (SF Symbols) and on Android / web (Material Symbols).
 // A plain string name would only show on iOS, so we always pass both.
@@ -40,6 +40,8 @@ const ICONS = {
   share: { ios: 'square.and.arrow.up', android: 'share' },
   date: { ios: 'calendar', android: 'event' },
   history: { ios: 'clock.arrow.circlepath', android: 'history' },
+  club: { ios: 'building.2', android: 'apartment' },
+  refresh: { ios: 'arrow.clockwise', android: 'refresh' },
 } as const;
 
 export type IconName = keyof typeof ICONS;

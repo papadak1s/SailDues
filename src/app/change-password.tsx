@@ -1,14 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import Banner from '../components/ui/Banner';
-import Button from '../components/ui/Button';
-import Card from '../components/ui/Card';
-import Screen from '../components/ui/Screen';
-import TextField from '../components/ui/TextField';
-import { useToast } from '../components/ui/Toast';
-import { useAuth } from '../lib/auth';
-import { LIMITS, validateNewPassword } from '../lib/validation';
-import { spacing } from '../theme';
+import Banner from '@/components/ui/Banner';
+import Button from '@/components/ui/Button';
+import Card from '@/components/ui/Card';
+import Screen from '@/components/ui/Screen';
+import TextField from '@/components/ui/TextField';
+import { useToast } from '@/components/ui/Toast';
+import { errorMessage } from '@/hooks/useAction';
+import { useAuth } from '@/lib/auth';
+import { LIMITS, validateNewPassword } from '@/lib/validation';
+import { spacing } from '@/theme';
 
 export default function ChangePasswordScreen() {
   const { changePassword } = useAuth();
@@ -40,15 +41,19 @@ export default function ChangePasswordScreen() {
       return;
     }
     setBusy(true);
-    const ok = await changePassword(current, next);
-    setBusy(false);
-    if (!ok) {
-      setError('Ο τωρινός κωδικός είναι λάθος.');
-      setCurrent('');
-      return;
+    try {
+      if (!(await changePassword(current, next))) {
+        setError('Ο τωρινός κωδικός είναι λάθος.');
+        setCurrent('');
+        return;
+      }
+      toast('Ο κωδικός άλλαξε');
+      router.back();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
-    toast('Ο κωδικός άλλαξε');
-    router.back();
   }
 
   const common = { secureTextEntry: true, autoCapitalize: 'none', autoCorrect: false, maxLength: LIMITS.password } as const;

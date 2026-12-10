@@ -1,5 +1,5 @@
 import { Pressable, Text, View } from 'react-native';
-import { makeStyles, radius, spacing, type } from '../../theme';
+import { makeStyles, radius, spacing, type } from '@/theme';
 
 type Option<K extends string> = { key: K; label: string; count?: number };
 

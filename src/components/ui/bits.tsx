@@ -1,7 +1,7 @@
 // Small building blocks used on several screens
 import { Pressable, Text, View } from 'react-native';
-import { initials, upperNoAccents } from '../../lib/format';
-import { makeStyles, radius, spacing, type, useTheme } from '../../theme';
+import { initials, upperNoAccents } from '@/lib/format';
+import { makeStyles, radius, spacing, type, useTheme } from '@/theme';
 import Icon, { IconName } from './Icon';
 
 // Round badge with the member's initials

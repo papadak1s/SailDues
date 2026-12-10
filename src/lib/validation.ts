@@ -9,7 +9,16 @@ export const LIMITS = {
   amount: 10,
   username: 20,
   password: 64,
+  clubField: 120,
 };
+
+// Username of the administrator account: 3-20 Latin letters, digits, dot, dash, underscore
+export function validateUsername(raw: string): string | null {
+  const u = raw.trim();
+  if (u.length < 3) return 'Το όνομα χρήστη πρέπει να έχει τουλάχιστον 3 χαρακτήρες.';
+  if (!/^[A-Za-z0-9._-]+$/.test(u)) return 'Το όνομα χρήστη μπορεί να έχει μόνο λατινικά γράμματα, αριθμούς, τελεία, παύλα και κάτω παύλα.';
+  return null;
+}
 
 // Name:
 export function validateName(raw: string): string | null {
@@ -23,10 +32,10 @@ export function validateName(raw: string): string | null {
   return null;
 }
 
-// Email:
+// Email (optional: children or older members may not have one):
 export function validateEmail(raw: string): string | null {
   const email = raw.trim();
-  if (!email) return 'Το email είναι υποχρεωτικό.';
+  if (!email) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return 'Μη έγκυρο email. Πρέπει να είναι της μορφής onoma@domain.gr';
   }
@@ -50,25 +59,22 @@ export function validateMemberNo(raw: string): string | null {
 }
 
 // Amount: required, positive number, up to 2 decimals. Accepts "12,50" and "12.50".
-export function parseAmount(raw: string): { ok: true; value: number } | { ok: false; error: string } {
+// Returns cents (a whole number), so no rounding errors: "12,5" -> 1250
+export function parseAmount(raw: string): { ok: true; cents: number } | { ok: false; error: string } {
   const s = raw.trim();
   if (!s) return { ok: false, error: 'Το ποσό είναι υποχρεωτικό.' };
   if (!/^\d{1,6}([.,]\d{1,2})?$/.test(s)) {
     return { ok: false, error: 'Το ποσό πρέπει να είναι θετικός αριθμός με έως 2 δεκαδικά, π.χ. 50 ή 12,50.' };
   }
-  const value = Number(s.replace(',', '.'));
-  if (!(value > 0)) return { ok: false, error: 'Το ποσό πρέπει να είναι μεγαλύτερο από 0.' };
-  return { ok: true, value: Math.round(value * 100) / 100 };
+  const [whole, dec = ''] = s.split(/[.,]/);
+  const cents = Number(whole) * 100 + Number(dec.padEnd(2, '0'));
+  if (!(cents > 0)) return { ok: false, error: 'Το ποσό πρέπει να είναι μεγαλύτερο από 0.' };
+  return { ok: true, cents };
 }
 
 // Use in onChangeText of amount fields: lets the user type only digits , and .
 export function amountChars(v: string) {
   return v.replace(/[^0-9.,]/g, '');
-}
-
-// Shows a number in an input box: 12.5 -> "12,50"
-export function amountToInput(n: number) {
-  return n.toFixed(2).replace('.', ',');
 }
 
 // New admin password: at least 8 characters, with at least one letter and one number

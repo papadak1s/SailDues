@@ -1,16 +1,14 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import Banner from '../components/ui/Banner';
-import { Logo } from '../components/ui/bits';
-import Button from '../components/ui/Button';
-import TextField from '../components/ui/TextField';
-import { CLUB } from '../config/club';
-import { useAuth } from '../lib/auth';
-import { LIMITS } from '../lib/validation';
-import { makeStyles, radius, spacing, type } from '../theme';
-
-const MAX_ATTEMPTS = 3; // wrong passwords in a row before a pause
-const LOCK_SECONDS = 30;
+import Banner from '@/components/ui/Banner';
+import { Logo } from '@/components/ui/bits';
+import Button from '@/components/ui/Button';
+import TextField from '@/components/ui/TextField';
+import { errorMessage } from '@/hooks/useAction';
+import { useClub } from '@/hooks/useClub';
+import { MAX_LOGIN_ATTEMPTS, useAuth } from '@/lib/auth';
+import { LIMITS } from '@/lib/validation';
+import { makeStyles, radius, spacing, type } from '@/theme';
 
 export default function LoginScreen() {
   const { login } = useAuth();
@@ -19,34 +17,29 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(0);
-  const [lockedUntil, setLockedUntil] = useState(0);
+  const club = useClub();
 
+  // The lock after too many wrong passwords is kept in the database, so a page reload does not reset it
   async function onLogin() {
     setError('');
-    const now = Date.now();
-    if (now < lockedUntil) {
-      setError(`Πολλές λάθος προσπάθειες. Δοκίμασε ξανά σε ${Math.ceil((lockedUntil - now) / 1000)} δευτερόλεπτα.`);
-      return;
-    }
     if (!username.trim() || !password) {
       setError('Συμπλήρωσε όνομα χρήστη και κωδικό.');
       return;
     }
     setBusy(true);
-    const ok = await login(username, password);
-    setBusy(false);
-    if (ok) return; // the app switches to the member list by itself
-
-    const attempts = failed + 1;
-    setFailed(attempts);
-    setPassword('');
-    if (attempts >= MAX_ATTEMPTS) {
-      setFailed(0);
-      setLockedUntil(Date.now() + LOCK_SECONDS * 1000);
-      setError(`Πολλές λάθος προσπάθειες. Περίμενε ${LOCK_SECONDS} δευτερόλεπτα.`);
-    } else {
-      setError(`Λάθος όνομα χρήστη ή κωδικός. (${attempts}/${MAX_ATTEMPTS})`);
+    try {
+      const r = await login(username, password);
+      if (r.ok) return; // the app switches to the member list by itself
+      setPassword('');
+      if (r.lockedSeconds > 0) {
+        setError(`Πολλές λάθος προσπάθειες. Δοκίμασε ξανά σε ${r.lockedSeconds} δευτερόλεπτα.`);
+      } else {
+        setError(`Λάθος όνομα χρήστη ή κωδικός. (${MAX_LOGIN_ATTEMPTS - r.attemptsLeft}/${MAX_LOGIN_ATTEMPTS})`);
+      }
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -55,7 +48,7 @@ export default function LoginScreen() {
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Logo size={64} />
-          <Text style={styles.club}>{CLUB.name.trim()}</Text>
+          <Text style={styles.club}>{club.name.trim()}</Text>
 
           <Text style={styles.title}>Σύνδεση διαχειριστή</Text>
 

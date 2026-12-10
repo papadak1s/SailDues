@@ -2,6 +2,7 @@
 // An .xlsx is a ZIP file with a few XML files inside; we write them and zip them "stored" (no compression).
 // Why not CSV: a CSV opens in one single column when Excel's list separator differs (";" vs ","),
 // while an .xlsx always has every value in its own column, with numbers as real numbers.
+import { escapeXml } from './format';
 
 export type XlsxCell = string | number | null | undefined;
 
@@ -14,15 +15,8 @@ export type XlsxColumn = {
 
 const enc = new TextEncoder();
 
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    // characters XML does not allow
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
-}
+// XML-escaped text, without the control characters XML does not allow
+const esc = (s: string) => escapeXml(s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''));
 
 // Column number to Excel letters: 0 -> A, 25 -> Z, 26 -> AA
 export function colName(i: number): string {

@@ -1,14 +1,30 @@
 import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { ToastProvider } from '../components/ui/Toast';
-import { initDb } from '../db/database';
-import { AuthProvider, useAuth } from '../lib/auth';
-import { useTheme } from '../theme';
+import { useCallback, useState } from 'react';
+import { CrashScreen, DatabaseErrorScreen } from '@/components/ErrorScreens';
+import { ToastProvider } from '@/components/ui/Toast';
+import { initDb } from '@/db/migrations';
+import { AuthProvider, useAuth } from '@/lib/auth';
+import { useTheme } from '@/theme';
+
+// The database file on the phone (or in the browser's storage)
+// (the name is from the first version of the app; changing it would lose existing data)
+const DATABASE_NAME = 'omilos.db';
+
+// If any screen crashes while drawing, expo-router shows this instead of a white screen
+export const ErrorBoundary = CrashScreen;
 
 export default function RootLayout() {
+  const [dbError, setDbError] = useState<Error | null>(null);
+  // The provider reports the error while it is drawing; save it right after, not during, that
+  const onDbError = useCallback((e: Error) => {
+    setTimeout(() => setDbError(e), 0);
+  }, []);
+  if (dbError) return <DatabaseErrorScreen error={dbError} />;
+
   return (
-    <SQLiteProvider databaseName="omilos.db" onInit={initDb}>
+    <SQLiteProvider databaseName={DATABASE_NAME} onInit={initDb} onError={onDbError}>
       <AuthProvider>
         <ToastProvider>
           <RootStack />
@@ -49,6 +65,8 @@ function RootStack() {
           <Stack.Screen name="change-password" options={{ title: 'Αλλαγή κωδικού' }} />
           <Stack.Screen name="bulk-charge" options={{ title: 'Μαζική χρέωση' }} />
           <Stack.Screen name="data" options={{ title: 'Δεδομένα' }} />
+          <Stack.Screen name="club" options={{ title: 'Στοιχεία ομίλου' }} />
+          <Stack.Screen name="account" options={{ title: 'Λογαριασμός διαχειριστή' }} />
         </Stack.Protected>
 
         {/* Only visible when nobody is logged in */}

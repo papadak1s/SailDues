@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { MAX_WIDTH, spacing, useTheme } from '../../theme';
+import { MAX_WIDTH, spacing, useTheme } from '@/theme';
 
 type Props = { children: ReactNode; scroll?: boolean };
 

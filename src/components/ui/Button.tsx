@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { Colors, radius, spacing, type, useTheme } from '../../theme';
+import { Colors, radius, spacing, type, useTheme } from '@/theme';
 import Icon, { IconName } from './Icon';
 
 type Variant = 'primary' | 'danger' | 'success' | 'outline' | 'outlineDanger' | 'outlineSuccess' | 'secondary';

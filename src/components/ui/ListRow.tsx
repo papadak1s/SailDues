@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { makeStyles, radius, spacing, type, useTheme } from '../../theme';
+import { makeStyles, radius, spacing, type, useTheme } from '@/theme';
 import Icon, { IconName } from './Icon';
 
 type Props = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { formatDateInput, formatPhone, initials, upperNoAccents } from '../format';
+import { formatDateInput, formatPhone, initials, upperNoAccents } from '@/lib/format';
 
 describe('formatPhone', () => {
   it('groups Greek numbers', () => {

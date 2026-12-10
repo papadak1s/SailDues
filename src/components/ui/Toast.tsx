@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { makeStyles, radius, spacing, type, useTheme } from '../../theme';
+import { makeStyles, radius, spacing, type, useTheme } from '@/theme';
 import Icon from './Icon';
 
 type Toast = { id: number; message: string; tone: 'success' | 'error' };
@@ -21,11 +21,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const show = useCallback((message: string, tone: Toast['tone'] = 'success') => {
     setToast({ id: nextId.current++, message, tone });
   }, []);
+  // Stable, so the animation does not restart when the screen behind it re-renders
+  const hide = useCallback(() => setToast(null), []);
 
   return (
     <ToastContext.Provider value={show}>
       {children}
-      {toast ? <ToastView key={toast.id} toast={toast} onDone={() => setToast(null)} /> : null}
+      {toast ? <ToastView key={toast.id} toast={toast} onDone={hide} /> : null}
     </ToastContext.Provider>
   );
 }

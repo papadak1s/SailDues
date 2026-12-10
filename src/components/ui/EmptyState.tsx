@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { makeStyles, spacing, type, useTheme } from '../../theme';
+import { makeStyles, spacing, type, useTheme } from '@/theme';
 import Button from './Button';
 import Icon, { IconName } from './Icon';
 
