@@ -19,6 +19,7 @@ import { errorMessage } from '@/hooks/useAction';
 import { useClub } from '@/hooks/useClub';
 import { useFocusQuery } from '@/hooks/useFocusQuery';
 import { isoToGR } from '@/lib/dates';
+import { CAN_CALL_AND_TEXT } from '@/lib/device';
 import { euro, formatPhone, upperNoAccents } from '@/lib/format';
 import { balanceColor, balanceLabel, makeStyles, radius, spacing, type, useTheme } from '@/theme';
 
@@ -130,12 +131,13 @@ function MemberView({ member, transactions, balance, reload }: MemberData & { re
                 <Text style={[styles.balanceLabel, { color }]}>{upperNoAccents(balanceLabel(balance))}</Text>
               </View>
 
-              {member.phone || member.email ? (
+              {(member.phone && CAN_CALL_AND_TEXT) || member.email ? (
                 <View style={styles.contactRow}>
-                  {member.phone ? (
+                  {/* On a computer only email is offered: it cannot call or send SMS */}
+                  {member.phone && CAN_CALL_AND_TEXT ? (
                     <Contact icon="call" label="Κλήση" onPress={() => open(`tel:${member.phone}`)} />
                   ) : null}
-                  {member.phone ? (
+                  {member.phone && CAN_CALL_AND_TEXT ? (
                     <Contact icon="sms" label={balance > 0 ? 'Υπενθύμιση' : 'SMS'} onPress={sms} />
                   ) : null}
                   {member.email ? (

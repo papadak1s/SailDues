@@ -39,7 +39,8 @@ server and no account to create.
 ## Features
 
 - **Members:** add, edit, deactivate and reactivate; search by name, member number or phone
-  (accents and case ignored); Greek alphabetical order; call, SMS reminder and email buttons
+  (accents and case ignored); Greek alphabetical order; email button, plus call and SMS reminder
+  buttons on phones
 - **Overview:** total owed, filters for active members, debtors and inactive members, and the most
   recent transactions beside the list (under it on phones)
 - **Charges** from price plans (1 month, 3 months, annual) with editable prices, or a custom amount
