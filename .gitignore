@@ -26,12 +26,20 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# OS and editors
 .DS_Store
+Thumbs.db
+.idea/
 *.pem
 
-# local env files
-.env*.local
+# test coverage and logs
+coverage/
+*.log
+
+# env files: never commit them (only the documented example)
+.env
+.env.*
+!.env.example
 
 # typescript
 *.tsbuildinfo
@@ -46,3 +54,6 @@ example/
 
 # local Claude Code settings
 .claude/
+
+# local screenshots from design reviews
+ui-review/

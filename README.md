@@ -1,141 +1,199 @@
 # SailDues
 
-Member dues and receipts app for a sailing club. It keeps the member list, every charge and
-payment, each member's balance, and issues numbered PDF receipts. Runs on Android, iOS and in the
-browser from one Expo / React Native codebase, with all data stored locally on the device (SQLite).
+![Expo SDK 58](https://img.shields.io/badge/Expo_SDK-58-000020?logo=expo)
+![React Native 0.88](https://img.shields.io/badge/React_Native-0.88-61dafb?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Web-0b4f8a)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
-Εφαρμογή διαχείρισης συνδρομών και αποδείξεων για ιστιοπλοϊκό όμιλο.
+**Member dues and receipts for a sailing club.** SailDues keeps the member list, every charge and
+payment and each member's balance, and issues numbered PDF receipts. It runs on Android, iOS and in
+the browser from one Expo / React Native codebase. All data is stored on the device: there is no
+server and no account to create.
 
-## Demo login (for testers)
+Εφαρμογή διαχείρισης συνδρομών και αποδείξεων για ιστιοπλοϊκό όμιλο. Το περιβάλλον της εφαρμογής
+είναι στα ελληνικά.
+
+<p>
+  <img src="docs/screenshots/members-desktop.jpg" alt="Member list with total owed and recent transactions" width="100%">
+</p>
+<p>
+  <img src="docs/screenshots/member-mobile.jpg" alt="Member card on a phone" width="32%">
+  <img src="docs/screenshots/receipt-mobile.jpg" alt="Payment receipt" width="32%">
+  <img src="docs/screenshots/members-mobile-dark.jpg" alt="Member list in dark mode" width="32%">
+</p>
+
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Development](#development)
+- [Environment variables](#environment-variables)
+- [Production builds](#production-builds)
+- [Project structure](#project-structure)
+- [Security](#security)
+- [License](#license)
+
+## Features
+
+- **Members:** add, edit, deactivate and reactivate; search by name, member number or phone
+  (accents and case ignored); Greek alphabetical order; call, SMS reminder and email buttons
+- **Overview:** total owed, filters for active members, debtors and inactive members, and the most
+  recent transactions beside the list (under it on phones)
+- **Charges** from price plans (1 month, 3 months, annual) with editable prices, or a custom amount
+- **Payments** with automatically numbered PDF receipts to print or share
+- **Cancelling** a transaction instead of deleting it, so receipt numbering stays intact
+- **Backup and restore** to a JSON file, with every record checked before anything is replaced,
+  and a reminder when the last backup is old
+- **Excel export** (.xlsx) of members and transactions, generated without libraries
+- **Exact money:** amounts are stored in cents (whole numbers)
+- **Administrator login** with salted PBKDF2 hashes, a lockout after failed attempts, and
+  destructive actions confirmed with the password
+- **Design:** light and dark mode, shared design system, native icons (SF Symbols on iOS, Material
+  Symbols on Android and web), responsive layout, accessible forms and error messages
+- **Error handling:** friendly screens for crashes, missing records and a database that cannot open
+
+## Tech stack
+
+| Area | Technology |
+| --- | --- |
+| Framework | [Expo SDK 58](https://docs.expo.dev/), React Native 0.88, React 19 with the React Compiler |
+| Language | TypeScript 6 (strict) |
+| Navigation | Expo Router: file-based routes, protected routes for the logged-in administrator |
+| Database | expo-sqlite with versioned migrations (SQLite on phones, WebAssembly + OPFS in the browser) |
+| Device features | expo-print (PDF receipts), expo-sharing, expo-file-system, expo-document-picker, expo-crypto |
+| Web | react-native-web, static export with security headers |
+| Tests | Jest with jest-expo; database tests run the real SQL on Node's built-in SQLite |
+| Quality | ESLint (eslint-config-expo), GitHub Actions CI (type check, lint, tests) |
+| Builds | EAS Build (Android APK, store builds) |
+
+## Getting started
+
+### Requirements
+
+- [Node.js](https://nodejs.org/) 22.13 or newer (CI uses Node 24) and npm
+- For phones: the [Expo Go](https://expo.dev/go) app, or an Android emulator / iOS simulator
+- For builds only: a free [Expo account](https://expo.dev/signup)
+
+### Install and run
+
+```bash
+git clone https://github.com/<your-username>/saildues.git
+cd saildues
+npm install
+npm start
+```
+
+Then scan the QR code with Expo Go on your phone, or press `w` to open the app in the browser.
+
+### Demo login
 
 | Username           | Password             |
 | ------------------ | -------------------- |
 | `IstoploikosAdmin` | `IstoploikosKwdikos` |
 
-These credentials are public on purpose so anyone can try the demo. While the default password is
-in use the app shows a warning in Settings. **For real use, change it right away** from
-Ρυθμίσεις > Αλλαγή κωδικού (the username can be changed too, from Ρυθμίσεις > Όνομα χρήστη).
+These credentials are public on purpose so anyone can try the demo, and the app shows a warning in
+Settings while they are in use. Production builds make the administrator choose a new password at
+the first login (see [Production builds](#production-builds)).
 
-The club details printed on receipts start as fictional demo values and are changed in the app
-from Ρυθμίσεις > Στοιχεία ομίλου (no rebuild needed).
+The club details printed on receipts start as fictional demo values and are changed in the app from
+Ρυθμίσεις > Στοιχεία ομίλου.
 
-## Features
+## Development
 
-- Single administrator login. Passwords are stored as salted PBKDF2-HMAC-SHA256 hashes (older
-  SHA-256 hashes are upgraded automatically at login); the lockout after failed attempts survives
-  a page reload; password and username can be changed in the app
-- Money is stored in cents (whole numbers), so balances are always exact
-- Members: add, edit, deactivate / reactivate, search by name, member number or phone
-  (accents and case ignored), Greek alphabetical order
-- Filters: active members, debtors, inactive members, with the total amount owed
-  (and what deactivated members still owe)
-- Charges from fixed plans (1 month, 3 months, annual) with editable prices, or a custom amount
-- Payments with automatically numbered PDF receipts (print or share)
-- Cancelling a transaction instead of deleting it, so receipt numbering stays intact
-- Call / SMS reminder / email buttons on each member
-- Backup to a JSON file and restore from it; every record is checked before anything is replaced,
-  and the app shows when the last backup was made
-- Excel (.xlsx) export of members and transactions, one field per column, generated without libraries
-- Input validation (names, email, phone, amounts, dates) with unit tests
-- Destructive actions confirmed with the admin password
-- Light and dark mode, shared design system (theme + reusable components), native icons
-  (SF Symbols on iOS, Material Symbols on Android and web), toasts, empty states, loading states
-- Responsive layout: a centered column on desktop browsers
-- Error handling: friendly screens for crashes, missing records and a database that cannot open
-  (e.g. the web app already open in another tab), and a message for every failed save
+| Command | What it does |
+| --- | --- |
+| `npm start` | Starts the Expo dev server (phone, emulator or browser) |
+| `npm run web` | Starts the dev server and opens the browser |
+| `npm test` | Unit and database tests |
+| `npm run typecheck` | TypeScript check |
+| `npm run lint` | ESLint |
+| `npm run export:web` | Builds the static web site into `dist/` |
+| `node scripts/make-icons.js` | Redraws the app icon, splash screen and favicon |
 
-## Tech stack
+GitHub Actions runs the type check, lint and tests on every push and pull request
+(`.github/workflows/ci.yml`).
 
-- Expo SDK 58, React Native, TypeScript
-- Expo Router (file-based navigation, protected routes)
-- expo-sqlite with versioned migrations
-- expo-crypto, expo-print, expo-sharing, expo-file-system, expo-document-picker
-- Jest with jest-expo
-- EAS Build for the Android APK
+Notes:
 
-## Run locally
+- On the web the database lives in the browser, so only one tab can have the app open at a time.
+- To try production mode locally, copy `.env.example` to `.env`, set `EXPO_PUBLIC_DEMO=false`
+  and restart the dev server.
 
-Requires Node.js LTS.
+## Environment variables
 
-```bash
-npm install
-npx expo start
-```
+The app needs no secrets or API keys. One optional variable changes how it is built; it is
+documented in [`.env.example`](.env.example).
 
-Scan the QR code with Expo Go on your phone, or press `w` to open it in the browser.
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `EXPO_PUBLIC_DEMO` | `true` | `true`: demo mode with the public password. `false`: the administrator must choose a new password at the first login. |
 
-Note for the web version: the database lives in the browser (OPFS), so only one tab can have the
-app open at a time.
+Locally, put it in a `.env` file (ignored by git). EAS builds set it per profile in `eas.json`.
+Every `EXPO_PUBLIC_` value is built into the app, so never use these variables for secrets.
 
-## Tests and checks
+## Production builds
 
-```bash
-npm test            # unit and database tests
-npm run typecheck   # type check
-npx expo lint       # lint
-```
-
-The database tests run the app's real SQL and migrations against Node's built-in SQLite
-(Node 22.13 or newer). GitHub Actions runs all three checks on every push (`.github/workflows/ci.yml`).
-
-## Build an Android APK
-
-Needs a free Expo account.
+Builds run in the cloud with [EAS](https://docs.expo.dev/build/introduction/); no Android Studio or
+Xcode is needed.
 
 ```bash
 npx eas-cli@latest login
-npx eas-cli@latest build -p android --profile preview
 ```
 
-When the build finishes, EAS gives a link to download the `.apk` and install it on a phone.
+| Profile | Command | Result | `EXPO_PUBLIC_DEMO` |
+| --- | --- | --- | --- |
+| `preview` | `npx eas-cli@latest build -p android --profile preview` | Installable `.apk` for testers | `true` |
+| `production` | `npx eas-cli@latest build -p android --profile production` | Store build (`.aab`) | `false` |
 
-## Publish the web demo
+### Web
 
 ```bash
-npx expo export -p web
+npm run export:web
 ```
 
-This creates a static site in `dist/`. Upload that folder to a static host such as Netlify
-(drag and drop at app.netlify.com/drop). The files in `public/` are copied into `dist/`:
+This creates a static site in `dist/`. Upload it to a static host such as Netlify. The files in
+`public/` are copied into `dist/`:
 
-- `_headers` sets the cross-origin headers the in-browser SQLite database needs
-- `_redirects` sends every route to `index.html` so links like `/member/3` work on refresh
+- `_headers` sets the cross-origin headers the in-browser database needs
+  (`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: credentialless`) and the
+  security headers (Content-Security-Policy, `X-Content-Type-Options`, `Referrer-Policy`,
+  `Permissions-Policy`)
+- `_redirects` sends every route to `index.html`, so links like `/member/3` work on refresh
 
-Other hosts need the same two headers:
-`Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless`.
+Other hosts need the same headers.
 
 ## Project structure
 
 ```
 src/
-  app/          screens (Expo Router routes)
-  components/   shared UI (member form, plan picker, password confirmation, error screens)
-    ui/         design system: Button, Card, TextField, ListRow, Banner, Toast, Icon...
-  hooks/        data loading (useFocusQuery), save actions with errors (useAction), club details
-  theme/        colors (light and dark), spacing, text styles
-  config/       demo club details (the starting values)
-  db/           migrations, table types, and every SQL query of the app (queries.ts)
-    __tests__/  database tests
-  lib/          auth, password hashing, validation, dates, formatting, backup, Excel, receipt HTML
-    __tests__/  unit tests
-scripts/
-  make-icons.js draws the app icon, splash and favicon (node scripts/make-icons.js)
+  app/            screens (Expo Router: every file is a route, _layout.tsx defines the navigator)
+  components/     shared parts: member form, plan picker, recent transactions, web header
+    ui/           design system: Button, Card, TextField, ListRow, Banner, Toast, Icon...
+  config/         build mode (app.ts) and the demo club details (club.ts)
+  db/             migrations, table types and every SQL query (queries.ts)
+    __tests__/    database tests
+  hooks/          data loading (useFocusQuery), save actions with errors (useAction)
+  lib/            auth, password hashing, validation, dates, formatting, backup, Excel, receipts
+    __tests__/    unit tests
+  theme/          colors (light and dark), spacing, text styles
+assets/images/    app icon, splash screen, favicon
+docs/screenshots/ images used in this README
+public/           files copied into the web build (headers, redirects)
+scripts/          make-icons.js
 ```
 
-## Security notes
+## Security
 
-- All data stays on the device (SQLite on the phone, browser storage on the web). There is no server
-  and nothing is sent anywhere.
-- The login protects the app's screens, not the stored data, which is not encrypted. Use the app on
-  your own device or browser profile with a screen lock, not on a shared computer.
-- Builds made with the `production` EAS profile (`EXPO_PUBLIC_DEMO=false`) make the administrator
-  choose a new password at the first login, so the public demo password cannot stay in use. The
-  demo (`npx expo start`, web demo, `preview` APK) keeps the public password for testers.
-- Backup files contain members' personal data and the password hash: keep them private.
-- The web demo is served with a strict Content-Security-Policy and other security headers
-  (`public/_headers`).
+All data stays on the device and nothing is sent anywhere. The login protects the app's screens,
+not the stored data, which is not encrypted: use the app on your own device or browser profile.
+Backup files contain members' personal data. See [SECURITY.md](SECURITY.md) for details and how to
+report a problem.
 
-## Notes
+## License
 
-Built as a learning project with the help of an AI coding assistant (Claude Code). Every feature
-was reviewed and tested by hand.
+[MIT](LICENSE)
+
+Built as a learning project with the help of an AI coding assistant (Claude Code). Every feature was
+reviewed and tested by hand.

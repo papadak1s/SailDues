@@ -1,6 +1,11 @@
 {
   "name": "saildues",
   "version": "1.0.0",
+  "description": "Member dues and receipts for a sailing club. Expo / React Native app for Android, iOS and the web, with all data stored on the device.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.2",
@@ -41,7 +46,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "export:web": "expo export -p web"
   },
   "private": true,
   "jest": {
