@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import Banner from '@/components/ui/Banner';
 import { Logo } from '@/components/ui/bits';
 import Button from '@/components/ui/Button';
@@ -16,12 +16,17 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [missing, setMissing] = useState({ username: false, password: false }); // empty fields to mark red
+  // The card starts at a fixed distance from the top, so it does not jump when a message appears
+  const { height } = useWindowDimensions();
+  const topSpace = Math.max(spacing.xl, Math.round(height * 0.12));
   const [busy, setBusy] = useState(false);
   const club = useClub();
 
   // The lock after too many wrong passwords is kept in the database, so a page reload does not reset it
   async function onLogin() {
     setError('');
+    setMissing({ username: !username.trim(), password: !password });
     if (!username.trim() || !password) {
       setError('Συμπλήρωσε όνομα χρήστη και κωδικό.');
       return;
@@ -45,7 +50,7 @@ export default function LoginScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: topSpace }]} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
           <Logo size={64} />
           <Text style={styles.club}>{club.name.trim()}</Text>
@@ -55,7 +60,11 @@ export default function LoginScreen() {
           <TextField
             label="Όνομα χρήστη"
             value={username}
-            onChangeText={setUsername}
+            onChangeText={(v) => {
+              setUsername(v);
+              setMissing((m) => ({ ...m, username: false }));
+            }}
+            invalid={missing.username}
             autoCapitalize="none"
             autoCorrect={false}
             autoComplete="username"
@@ -64,7 +73,11 @@ export default function LoginScreen() {
           <TextField
             label="Κωδικός"
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(v) => {
+              setPassword(v);
+              setMissing((m) => ({ ...m, password: false }));
+            }}
+            invalid={missing.password}
             secureTextEntry
             autoComplete="password"
             maxLength={LIMITS.password}
@@ -83,7 +96,7 @@ export default function LoginScreen() {
 
 const useStyles = makeStyles((c) => ({
   container: { flex: 1, backgroundColor: c.hero },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
+  scroll: { flexGrow: 1, padding: spacing.lg },
   card: {
     backgroundColor: c.surface,
     borderRadius: radius.lg + 4,

@@ -16,17 +16,20 @@ const light = {
   background: '#f3f5f8',
   surface: '#ffffff',
   surfaceMuted: '#eef1f5',
-  border: '#dde3ea',
+  border: '#dde3ea', // cards and dividers (decorative)
+  borderStrong: '#8794a0', // text fields and other controls: 3:1 contrast, so they are visible
 
   text: '#14202b',
-  textMuted: '#5b6b7a',
-  textFaint: '#8d99a6',
+  textMuted: '#4d5b69',
+  textFaint: '#626e7b', // placeholders and hints: still 4.5:1 on every background
 
   danger: '#c0392b',
+  onDanger: '#ffffff',
   dangerSoft: '#fdecea',
   success: '#1e8449',
+  onSuccess: '#ffffff',
   successSoft: '#e7f5ec',
-  warning: '#b9600b',
+  warning: '#9a4f06',
   warningSoft: '#fff4e5',
 };
 
@@ -44,14 +47,17 @@ const dark: typeof light = {
   surface: '#17202a',
   surfaceMuted: '#1f2a36',
   border: '#2a3746',
+  borderStrong: '#5c6d80',
 
   text: '#e8eef4',
   textMuted: '#a3b1bf',
-  textFaint: '#71808f',
+  textFaint: '#8593a1',
 
   danger: '#ef6f60',
+  onDanger: '#0b1620', // the dark-mode red and green are light, so their text is dark
   dangerSoft: '#3a1d1a',
   success: '#4cc47f',
+  onSuccess: '#0b1620',
   successSoft: '#163024',
   warning: '#f0a24a',
   warningSoft: '#3a2a14',
@@ -62,12 +68,15 @@ export type Colors = typeof light;
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
 
-// Four text sizes for the whole app. Amounts use tabular numbers so digits line up in lists.
+// The text sizes of the whole app (no other font sizes are used). Weights: 400 text, 600 labels, 700 emphasis.
+// Amounts use tabular numbers so digits line up in lists.
 export const type = {
+  display: { fontSize: 32, fontWeight: '700', letterSpacing: -0.5 }, // big amounts
   title: { fontSize: 22, fontWeight: '700', letterSpacing: -0.2 },
   heading: { fontSize: 17, fontWeight: '600' },
   body: { fontSize: 15, fontWeight: '400' },
   caption: { fontSize: 13, fontWeight: '400' },
+  small: { fontSize: 12, fontWeight: '400' }, // tags, secondary labels
   amount: { fontWeight: '700', fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 

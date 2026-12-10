@@ -1,16 +1,15 @@
 import { useSQLiteContext } from 'expo-sqlite';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { memberNoTaken } from '@/db/queries';
 import { errorMessage } from '@/hooks/useAction';
-import { useAuth } from '@/lib/auth';
 import { LIMITS, validateEmail, validateMemberNo, validateName, validatePhone } from '@/lib/validation';
 import { spacing } from '@/theme';
+import PasswordConfirm from './PasswordConfirm';
 import Banner from './ui/Banner';
-import { SectionTitle } from './ui/bits';
 import Button from './ui/Button';
 import Card from './ui/Card';
 import Screen from './ui/Screen';
-import TextField from './ui/TextField';
+import TextField, { TextFieldHandle } from './ui/TextField';
 
 export type MemberValues = { name: string; memberNo: string; phone: string; email: string };
 
@@ -21,58 +20,63 @@ type Props = {
   onSave: (values: MemberValues) => Promise<void>; // receives cleaned-up values
 };
 
-type Errors = { name?: string; memberNo?: string; phone?: string; email?: string; password?: string };
+type Field = keyof MemberValues;
+type Errors = Partial<Record<Field, string>>;
+const ORDER: Field[] = ['name', 'memberNo', 'phone', 'email'];
 
 // The member form used by both "Νέο μέλος" and "Επεξεργασία μέλους".
+// Step 1: check the fields (the cursor jumps to the first wrong one).
+// Step 2: confirm with the admin password, in a box that opens under the form.
 export default function MemberForm({ initial, memberId, saveLabel, onSave }: Props) {
   const db = useSQLiteContext();
-  const { verifyPassword } = useAuth();
-  const [name, setName] = useState(initial?.name ?? '');
-  const [memberNo, setMemberNo] = useState(initial?.memberNo ?? '');
-  const [phone, setPhone] = useState(initial?.phone ?? '');
-  const [email, setEmail] = useState(initial?.email ?? '');
-  const [password, setPassword] = useState('');
+  const [values, setValues] = useState<MemberValues>(initial ?? { name: '', memberNo: '', phone: '', email: '' });
   const [errors, setErrors] = useState<Errors>({});
-  const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [confirming, setConfirming] = useState<MemberValues | null>(null);
   const [saveError, setSaveError] = useState('');
+  const nameRef = useRef<TextFieldHandle>(null);
+  const memberNoRef = useRef<TextFieldHandle>(null);
+  const phoneRef = useRef<TextFieldHandle>(null);
+  const emailRef = useRef<TextFieldHandle>(null);
+  const refs = { name: nameRef, memberNo: memberNoRef, phone: phoneRef, email: emailRef };
 
-  async function save() {
+  // Typing in a field clears its error and closes the confirmation box
+  function set(field: Field, v: string) {
+    setValues({ ...values, [field]: v });
+    if (errors[field]) setErrors({ ...errors, [field]: undefined });
+    setConfirming(null);
+  }
+
+  async function check() {
     setSaveError('');
-    setBusy(true);
+    setChecking(true);
     try {
       const e: Errors = {
-        name: validateName(name) ?? undefined,
-        memberNo: validateMemberNo(memberNo) ?? undefined,
-        phone: validatePhone(phone) ?? undefined,
-        email: validateEmail(email) ?? undefined,
+        name: validateName(values.name) ?? undefined,
+        memberNo: validateMemberNo(values.memberNo) ?? undefined,
+        phone: validatePhone(values.phone) ?? undefined,
+        email: validateEmail(values.email) ?? undefined,
       };
-
       // The member number must be unique (ignoring the member being edited)
-      if (!e.memberNo && memberNo.trim()) {
-        if (await memberNoTaken(db, memberNo.trim(), memberId)) e.memberNo = 'Υπάρχει ήδη μέλος με αυτόν τον αριθμό μητρώου.';
+      if (!e.memberNo && (await memberNoTaken(db, values.memberNo.trim(), memberId))) {
+        e.memberNo = 'Υπάρχει ήδη μέλος με αυτόν τον αριθμό μητρώου.';
       }
-
-      // The admin must confirm with their password
-      if (!password) {
-        e.password = 'Γράψε τον κωδικό διαχειριστή για να επιβεβαιώσεις.';
-      } else if (!(await verifyPassword(password))) {
-        e.password = 'Λάθος κωδικός διαχειριστή.';
-        setPassword('');
-      }
-
       setErrors(e);
-      if (e.name || e.memberNo || e.phone || e.email || e.password) return;
-
-      await onSave({
-        name: name.trim().replace(/\s+/g, ' '),
-        memberNo: memberNo.trim(),
-        phone: phone.replace(/[\s-]/g, ''),
-        email: email.trim().toLowerCase(),
+      const firstWrong = ORDER.find((f) => e[f]);
+      if (firstWrong) {
+        refs[firstWrong].current?.focus();
+        return;
+      }
+      setConfirming({
+        name: values.name.trim().replace(/\s+/g, ' '),
+        memberNo: values.memberNo.trim(),
+        phone: values.phone.replace(/[\s-]/g, ''),
+        email: values.email.trim().toLowerCase(),
       });
     } catch (err) {
       setSaveError(errorMessage(err));
     } finally {
-      setBusy(false);
+      setChecking(false);
     }
   }
 
@@ -80,10 +84,11 @@ export default function MemberForm({ initial, memberId, saveLabel, onSave }: Pro
     <Screen>
       <Card>
         <TextField
+          ref={nameRef}
           label="Ονοματεπώνυμο"
           required
-          value={name}
-          onChangeText={setName}
+          value={values.name}
+          onChangeText={(v) => set('name', v)}
           maxLength={LIMITS.name}
           autoCapitalize="words"
           placeholder="π.χ. Γιώργος Παπαδόπουλος"
@@ -91,59 +96,56 @@ export default function MemberForm({ initial, memberId, saveLabel, onSave }: Pro
           containerStyle={{ marginTop: 0 }}
         />
         <TextField
+          ref={memberNoRef}
           label="Αριθμός μητρώου"
           required
-          value={memberNo}
-          onChangeText={setMemberNo}
+          value={values.memberNo}
+          onChangeText={(v) => set('memberNo', v)}
           maxLength={LIMITS.memberNo}
           autoCapitalize="characters"
           placeholder="π.χ. 001"
           error={errors.memberNo}
         />
         <TextField
+          ref={phoneRef}
           label="Τηλέφωνο"
           required
-          value={phone}
-          onChangeText={(v) => setPhone(v.replace(/[^0-9+\s-]/g, ''))}
+          value={values.phone}
+          onChangeText={(v) => set('phone', v.replace(/[^0-9+\s-]/g, ''))}
           keyboardType="phone-pad"
           maxLength={LIMITS.phone}
           placeholder="69X XXX XXXX"
           error={errors.phone}
         />
         <TextField
+          ref={emailRef}
           label="Email"
           hint="Προαιρετικό"
-          value={email}
-          onChangeText={setEmail}
+          value={values.email}
+          onChangeText={(v) => set('email', v)}
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={LIMITS.email}
           placeholder="onoma@example.com"
           error={errors.email}
-        />
-      </Card>
-
-      <SectionTitle>Επιβεβαίωση</SectionTitle>
-      <Card>
-        <TextField
-          label="Κωδικός διαχειριστή"
-          required
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={LIMITS.password}
-          onSubmitEditing={save}
-          error={errors.password}
-          containerStyle={{ marginTop: 0 }}
+          onSubmitEditing={check}
         />
       </Card>
 
       {saveError ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{saveError}</Banner> : null}
 
-      <Button title={saveLabel} icon="check" onPress={save} loading={busy} style={{ marginTop: spacing.xl }} />
+      {confirming ? (
+        <PasswordConfirm
+          title="Επιβεβαίωση"
+          message={`Γράψε τον κωδικό διαχειριστή για να αποθηκευτεί το μέλος «${confirming.name}».`}
+          confirmLabel={saveLabel}
+          onConfirm={() => onSave(confirming)}
+          onCancel={() => setConfirming(null)}
+        />
+      ) : (
+        <Button title={saveLabel} icon="check" onPress={check} loading={checking} style={{ marginTop: spacing.xl }} />
+      )}
     </Screen>
   );
 }

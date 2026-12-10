@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import PlanPicker, { CUSTOM_CHARGE } from '@/components/PlanPicker';
 import Banner from '@/components/ui/Banner';
-import { SectionTitle } from '@/components/ui/bits';
+import { Avatar, SectionTitle } from '@/components/ui/bits';
 import Button from '@/components/ui/Button';
 import Card from '@/components/ui/Card';
 import DateField from '@/components/ui/DateField';
@@ -12,7 +12,7 @@ import QueryState, { idParam } from '@/components/ui/QueryState';
 import Screen from '@/components/ui/Screen';
 import TextField from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
-import { addTransaction, getMember, listPlans } from '@/db/queries';
+import { addTransaction, getMember, getMemberBalance, listPlans } from '@/db/queries';
 import type { Member, Plan } from '@/db/types';
 import { useAction } from '@/hooks/useAction';
 import { useFocusQuery } from '@/hooks/useFocusQuery';
@@ -35,7 +35,7 @@ export default function NewTransactionScreen() {
   const query = useFocusQuery(async (db) => {
     const member = memberId === null ? null : await getMember(db, memberId);
     if (!member || member.active !== 1) return null;
-    return { member, plans: isCharge ? await listPlans(db) : [] };
+    return { member, balance: await getMemberBalance(db, member.id), plans: isCharge ? await listPlans(db) : [] };
   }, `${memberId}-${isCharge}`);
 
   return (
@@ -45,7 +45,17 @@ export default function NewTransactionScreen() {
   );
 }
 
-function TransactionForm({ member, plans, isCharge }: { member: Member; plans: Plan[]; isCharge: boolean }) {
+function TransactionForm({
+  member,
+  balance,
+  plans,
+  isCharge,
+}: {
+  member: Member;
+  balance: number;
+  plans: Plan[];
+  isCharge: boolean;
+}) {
   const db = useSQLiteContext();
   const router = useRouter();
   const toast = useToast();
@@ -98,7 +108,19 @@ function TransactionForm({ member, plans, isCharge }: { member: Member; plans: P
   return (
     <Screen>
       <Stack.Screen options={{ title: isCharge ? 'Νέα χρέωση' : 'Νέα πληρωμή' }} />
-      <Text style={styles.member}>{member.name}</Text>
+      {/* Who this is for, and what they owe right now */}
+      <Card style={styles.memberCard}>
+        <Avatar name={member.name} size={36} />
+        <View style={styles.memberTexts}>
+          <Text style={styles.memberName} numberOfLines={1}>
+            {member.name}
+          </Text>
+          <Text style={styles.memberSub}>
+            {member.member_no ? `Α.Μ. ${member.member_no}  ·  ` : ''}
+            {balance > 0 ? `Οφειλή ${euro(balance)}` : balance < 0 ? `Πίστωση ${euro(-balance)}` : 'Εξοφλημένο'}
+          </Text>
+        </View>
+      </Card>
 
       {isCharge ? <PlanPicker plans={plans} value={choice} onChange={choose} customLabel="Έκτακτη χρέωση (άλλο ποσό)" /> : null}
 
@@ -118,9 +140,7 @@ function TransactionForm({ member, plans, isCharge }: { member: Member; plans: P
           />
         )}
 
-        <View style={selectedPlan ? styles.first : undefined}>
-          <DateField value={date} onChange={setDate} />
-        </View>
+        <DateField value={date} onChange={setDate} containerStyle={selectedPlan ? styles.first : undefined} />
 
         <TextField
           label="Αιτιολογία"
@@ -146,7 +166,7 @@ function TransactionForm({ member, plans, isCharge }: { member: Member; plans: P
       <Button
         title={isCharge ? `Καταχώρηση χρέωσης${selectedPlan ? ` ${euro(selectedPlan.price_cents)}` : ''}` : 'Καταχώρηση πληρωμής'}
         icon={isCharge ? 'charge' : 'payment'}
-        variant={isCharge ? 'danger' : 'success'}
+        variant={isCharge ? 'primary' : 'success'}
         onPress={submit}
         loading={save.busy}
         style={styles.button}
@@ -156,9 +176,12 @@ function TransactionForm({ member, plans, isCharge }: { member: Member; plans: P
 }
 
 const useStyles = makeStyles((c) => ({
-  member: { ...type.heading, color: c.text, marginTop: spacing.sm },
+  memberCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  memberTexts: { flex: 1 },
+  memberName: { ...type.body, fontWeight: '600', color: c.text },
+  memberSub: { ...type.caption, color: c.textMuted, marginTop: 2 },
   first: { marginTop: 0 },
-  amountInput: { ...type.amount, fontSize: 26 },
+  amountInput: { ...type.title, ...type.amount },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   chip: { backgroundColor: c.primarySoft, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: spacing.md },
   chipText: { ...type.caption, color: c.primary, fontWeight: '600' },

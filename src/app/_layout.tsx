@@ -2,7 +2,10 @@ import { Stack } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
+import { Platform } from 'react-native';
 import { CrashScreen, DatabaseErrorScreen } from '@/components/ErrorScreens';
+import AppHeader from '@/components/AppHeader';
+import WebStyles from '@/components/WebStyles';
 import { ToastProvider } from '@/components/ui/Toast';
 import { initDb } from '@/db/migrations';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -42,6 +45,7 @@ function RootStack() {
   return (
     <>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      <WebStyles />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.surface },
@@ -49,6 +53,8 @@ function RootStack() {
           headerTitleStyle: { color: colors.text, fontWeight: '600' },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.background },
+          // On the web, a header aligned with the centered content column
+          header: Platform.OS === 'web' ? (props) => <AppHeader {...props} /> : undefined,
         }}
       >
         {/* Only visible to a logged-in administrator */}

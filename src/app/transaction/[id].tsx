@@ -132,7 +132,7 @@ function TransactionView({ t, reload }: { t: TransactionDetails; reload: () => P
 
 const useStyles = makeStyles((c) => ({
   banner: { marginBottom: spacing.lg },
-  amount: { ...type.amount, fontSize: 34, textAlign: 'center', marginBottom: spacing.md },
+  amount: { ...type.display, ...type.amount, textAlign: 'center', marginBottom: spacing.md },
   charge: { color: c.danger },
   payment: { color: c.success },
   cancelled: { color: c.textFaint, textDecorationLine: 'line-through' },

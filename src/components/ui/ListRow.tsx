@@ -7,6 +7,7 @@ type Props = {
   title: string;
   subtitle?: string;
   icon?: IconName;
+  iconTone?: 'primary' | 'success' | 'danger' | 'muted'; // color of the icon and its square
   left?: ReactNode; // e.g. an avatar, instead of an icon
   right?: ReactNode; // e.g. an amount
   onPress?: () => void;
@@ -15,9 +16,15 @@ type Props = {
 };
 
 // A tappable row with optional icon, text on the left, something on the right and an arrow
-export default function ListRow({ title, subtitle, icon, left, right, onPress, muted, strike }: Props) {
+export default function ListRow({ title, subtitle, icon, iconTone = 'primary', left, right, onPress, muted, strike }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
+  const tone = {
+    primary: { fg: colors.primary, bg: colors.primarySoft },
+    success: { fg: colors.success, bg: colors.successSoft },
+    danger: { fg: colors.danger, bg: colors.dangerSoft },
+    muted: { fg: colors.textFaint, bg: colors.surfaceMuted },
+  }[iconTone];
 
   return (
     <Pressable
@@ -28,8 +35,8 @@ export default function ListRow({ title, subtitle, icon, left, right, onPress, m
     >
       {left ??
         (icon ? (
-          <View style={styles.iconBox}>
-            <Icon name={icon} size={20} color={colors.primary} />
+          <View style={[styles.iconBox, { backgroundColor: tone.bg }]}>
+            <Icon name={icon} size={20} color={tone.fg} />
           </View>
         ) : null)}
       <View style={styles.texts}>

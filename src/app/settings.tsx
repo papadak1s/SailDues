@@ -61,9 +61,13 @@ export default function SettingsScreen() {
       </Card>
 
       {defaultPassword ? (
-        <Banner tone="warning" title="Χρησιμοποιείς τον δοκιμαστικό κωδικό" style={styles.warning}>
-          Ο κωδικός αυτός είναι γνωστός σε όσους δοκιμάζουν την εφαρμογή. Πριν τη χρησιμοποιήσει ο όμιλος με
-          πραγματικά δεδομένα, άλλαξέ τον από την «Αλλαγή κωδικού».
+        <Banner
+          tone="warning"
+          title="Δοκιμαστικός κωδικός"
+          action={{ label: 'Αλλαγή κωδικού', onPress: () => router.push('/change-password') }}
+          style={styles.warning}
+        >
+          Είναι δημόσιος. Άλλαξέ τον πριν μπουν πραγματικά δεδομένα.
         </Banner>
       ) : null}
 

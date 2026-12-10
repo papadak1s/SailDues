@@ -4,6 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, radius, spacing, type, useTheme } from '@/theme';
 import Icon from './Icon';
 
+// Distance from the bottom edge: above the bottom button bar (e.g. "Νέο μέλος", 76px tall),
+// so the message never covers the button the user may want to press next
+const TOAST_OFFSET = 92;
+
 type Toast = { id: number; message: string; tone: 'success' | 'error' };
 
 const ToastContext = createContext<(message: string, tone?: Toast['tone']) => void>(() => {});
@@ -52,7 +56,7 @@ function ToastView({ toast, onDone }: { toast: Toast; onDone: () => void }) {
   const color = toast.tone === 'success' ? colors.success : colors.danger;
 
   return (
-    <View pointerEvents="none" style={[styles.wrap, { bottom: insets.bottom + 24 }]}>
+    <View pointerEvents="none" style={[styles.wrap, { bottom: insets.bottom + TOAST_OFFSET }]}>
       <Animated.View
         accessibilityRole="alert"
         accessibilityLiveRegion="polite"

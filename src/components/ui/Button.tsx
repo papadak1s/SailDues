@@ -2,7 +2,15 @@ import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, View, ViewSt
 import { Colors, radius, spacing, type, useTheme } from '@/theme';
 import Icon, { IconName } from './Icon';
 
-type Variant = 'primary' | 'danger' | 'success' | 'outline' | 'outlineDanger' | 'outlineSuccess' | 'secondary';
+type Variant =
+  | 'primary'
+  | 'danger'
+  | 'success'
+  | 'outline'
+  | 'outlineDanger'
+  | 'outlineSuccess'
+  | 'secondary'
+  | 'textDanger'; // no box: for rare destructive actions that should not draw attention
 
 type Props = {
   title: string;
@@ -21,9 +29,9 @@ function look(c: Colors, v: Variant) {
     case 'primary':
       return { bg: c.primary, border: c.primary, fg: c.onPrimary };
     case 'danger':
-      return { bg: c.danger, border: c.danger, fg: '#ffffff' };
+      return { bg: c.danger, border: c.danger, fg: c.onDanger };
     case 'success':
-      return { bg: c.success, border: c.success, fg: '#ffffff' };
+      return { bg: c.success, border: c.success, fg: c.onSuccess };
     case 'outline':
       return { bg: 'transparent', border: c.primary, fg: c.primary };
     case 'outlineDanger':
@@ -32,6 +40,8 @@ function look(c: Colors, v: Variant) {
       return { bg: 'transparent', border: c.success, fg: c.success };
     case 'secondary':
       return { bg: c.surfaceMuted, border: c.surfaceMuted, fg: c.text };
+    case 'textDanger':
+      return { bg: 'transparent', border: 'transparent', fg: c.danger };
   }
 }
 

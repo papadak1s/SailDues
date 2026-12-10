@@ -37,7 +37,7 @@ export function validateEmail(raw: string): string | null {
   const email = raw.trim();
   if (!email) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    return 'Μη έγκυρο email. Πρέπει να είναι της μορφής onoma@domain.gr';
+    return 'Μη έγκυρο email. Πρέπει να είναι της μορφής onoma@domain.gr.';
   }
   return null;
 }
@@ -45,7 +45,7 @@ export function validateEmail(raw: string): string | null {
 // Phone:
 export function validatePhone(raw: string): string | null {
   const phone = raw.replace(/[\s-]/g, '');
-  if (!phone) return 'Το τηλέφωνο είναι υποχρεωτικό';
+  if (!phone) return 'Το τηλέφωνο είναι υποχρεωτικό.';
   if (!/^\+?\d{10,15}$/.test(phone)) return 'Το τηλέφωνο πρέπει να έχει 10 έως 15 ψηφία.';
   return null;
 }
@@ -53,7 +53,7 @@ export function validatePhone(raw: string): string | null {
 // Member number:
 export function validateMemberNo(raw: string): string | null {
   const no = raw.trim();
-  if (!no) return 'Ο αριθμός μητρώου είναι υποχρεωτικός';
+  if (!no) return 'Ο αριθμός μητρώου είναι υποχρεωτικός.';
   if (!/^[\p{L}\p{N}-]+$/u.test(no)) return 'Ο αριθμός μητρώου μπορεί να έχει μόνο γράμματα, αριθμούς και παύλα.';
   return null;
 }

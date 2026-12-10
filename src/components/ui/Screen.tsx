@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, ViewStyle } from 'react-native';
 import { MAX_WIDTH, spacing, useTheme } from '@/theme';
 
 type Props = { children: ReactNode; scroll?: boolean };
@@ -21,7 +21,7 @@ export default function Screen({ children, scroll = true }: Props) {
   return (
     <KeyboardAvoidingView style={[styles.flex, bg]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
-        style={styles.flex}
+        style={[styles.flex, scrollerStyle]}
         contentContainerStyle={[styles.column, styles.scrollContent]}
         keyboardShouldPersistTaps="handled"
       >
@@ -30,6 +30,11 @@ export default function Screen({ children, scroll = true }: Props) {
     </KeyboardAvoidingView>
   );
 }
+
+// Web: keep room for the scrollbar on both sides, so the centered column does not jump sideways
+// when a scrollbar appears and stays aligned with the header. (A browser-only CSS property.)
+export const scrollerStyle: ViewStyle | undefined =
+  Platform.OS === 'web' ? ({ scrollbarGutter: 'stable both-edges' } as ViewStyle) : undefined;
 
 // For screens with a FlatList: use as its contentContainerStyle
 export const listContent = {

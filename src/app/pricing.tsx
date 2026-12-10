@@ -106,7 +106,7 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surfaceMuted,
     borderRadius: radius.sm + 2,
     borderWidth: 1.5,
-    borderColor: c.border,
+    borderColor: c.borderStrong,
     paddingHorizontal: 10,
   },
   priceBoxError: { borderColor: c.danger },

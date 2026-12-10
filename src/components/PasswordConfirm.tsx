@@ -78,6 +78,7 @@ export default function PasswordConfirm({ title, message, confirmLabel, danger, 
         autoCapitalize="none"
         autoCorrect={false}
         maxLength={LIMITS.password}
+        autoFocus
         onSubmitEditing={confirm}
         error={error}
       />

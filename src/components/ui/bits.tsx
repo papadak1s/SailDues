@@ -8,7 +8,11 @@ import Icon, { IconName } from './Icon';
 export function Avatar({ name, muted, size = 40 }: { name: string; muted?: boolean; size?: number }) {
   const styles = useStyles();
   return (
-    <View style={[styles.avatar, muted && styles.avatarMuted, { width: size, height: size, borderRadius: size / 2 }]}>
+    // Decorative: the name is read next to it, so screen readers skip the initials
+    <View
+      aria-hidden
+      style={[styles.avatar, muted && styles.avatarMuted, { width: size, height: size, borderRadius: size / 2 }]}
+    >
       <Text style={[styles.avatarText, muted && styles.avatarTextMuted, { fontSize: size * 0.38 }]}>
         {initials(name)}
       </Text>
@@ -161,5 +165,5 @@ const useStyles = makeStyles((c) => ({
   infoStrong: { fontWeight: '700' },
 
   tag: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, marginTop: 4 },
-  tagText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  tagText: { ...type.small, fontWeight: '700', letterSpacing: 0.4 },
 }));

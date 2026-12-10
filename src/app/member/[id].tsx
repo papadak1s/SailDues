@@ -11,7 +11,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import Icon, { IconName } from '@/components/ui/Icon';
 import ListRow from '@/components/ui/ListRow';
 import QueryState, { idParam } from '@/components/ui/QueryState';
-import { listContent } from '@/components/ui/Screen';
+import { listContent, scrollerStyle } from '@/components/ui/Screen';
 import { useToast } from '@/components/ui/Toast';
 import { getMember, getMemberBalance, listMemberTransactions, setMemberActive, type TransactionRow } from '@/db/queries';
 import type { Member } from '@/db/types';
@@ -91,7 +91,6 @@ function MemberView({ member, transactions, balance, reload }: MemberData & { re
     <View style={styles.container}>
       <Stack.Screen
         options={{
-          title: member.name,
           headerRight: () => (
             <HeaderButton
               icon="edit"
@@ -105,6 +104,7 @@ function MemberView({ member, transactions, balance, reload }: MemberData & { re
       <FlatList
         data={transactions}
         keyExtractor={(t) => String(t.id)}
+        style={scrollerStyle}
         contentContainerStyle={listContent}
         ListHeaderComponent={
           <View style={styles.header}>
@@ -147,7 +147,7 @@ function MemberView({ member, transactions, balance, reload }: MemberData & { re
 
             {active ? (
               <View style={styles.buttons}>
-                <Button title="Χρέωση" icon="charge" variant="danger" onPress={() => newTransaction('charge')} style={styles.flex} />
+                <Button title="Χρέωση" icon="charge" variant="primary" onPress={() => newTransaction('charge')} style={styles.flex} />
                 <Button title="Πληρωμή" icon="payment" variant="success" onPress={() => newTransaction('payment')} style={styles.flex} />
               </View>
             ) : null}
@@ -164,13 +164,13 @@ function MemberView({ member, transactions, balance, reload }: MemberData & { re
           const meta = [
             isoToGR(item.date),
             item.receipt_no ? `Απόδειξη #${item.receipt_no}` : null,
-            item.created_by_name ? `από ${item.created_by_name}` : null,
           ]
             .filter(Boolean)
             .join('  ·  ');
           return (
             <ListRow
               icon={isCharge ? 'charge' : 'payment'}
+              iconTone={cancelled ? 'muted' : isCharge ? 'primary' : 'success'}
               title={item.description || (isCharge ? 'Χρέωση' : 'Πληρωμή')}
               subtitle={cancelled ? `${meta}  ·  ΑΚΥΡΩΜΕΝΗ` : meta}
               muted={cancelled}
@@ -210,7 +210,9 @@ function MemberView({ member, transactions, balance, reload }: MemberData & { re
               <Button
                 title={active ? 'Απενεργοποίηση μέλους' : 'Επανενεργοποίηση μέλους'}
                 icon={active ? 'deactivate' : 'reactivate'}
-                variant={active ? 'outlineDanger' : 'outlineSuccess'}
+                variant={active ? 'textDanger' : 'outlineSuccess'}
+                small={active}
+                style={active ? { alignSelf: 'center' } : undefined}
                 onPress={() => setConfirming(true)}
               />
             )}
@@ -250,7 +252,7 @@ const useStyles = makeStyles((c) => ({
     borderRadius: radius.md,
     backgroundColor: c.surfaceMuted,
   },
-  balance: { ...type.amount, fontSize: 32 },
+  balance: { ...type.display, ...type.amount },
   balanceLabel: { ...type.caption, fontWeight: '700', letterSpacing: 0.6 },
   contactRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   contact: {

@@ -1,13 +1,14 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Banner from '@/components/ui/Banner';
 import { Avatar, HeaderButton } from '@/components/ui/bits';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import Icon from '@/components/ui/Icon';
 import ListRow from '@/components/ui/ListRow';
-import { listContent } from '@/components/ui/Screen';
+import { listContent, scrollerStyle } from '@/components/ui/Screen';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import { listMembersWithBalance } from '@/db/queries';
 import { useFocusQuery } from '@/hooks/useFocusQuery';
@@ -26,6 +27,7 @@ export default function MembersScreen() {
   const router = useRouter();
   const styles = useStyles();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('active');
 
@@ -63,6 +65,7 @@ export default function MembersScreen() {
       <FlatList
         data={shown}
         keyExtractor={(m) => String(m.id)}
+        style={scrollerStyle}
         contentContainerStyle={listContent}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
@@ -102,6 +105,7 @@ export default function MembersScreen() {
                 style={styles.searchInput}
                 placeholder="Αναζήτηση με όνομα, Α.Μ. ή τηλέφωνο"
                 placeholderTextColor={colors.textFaint}
+                accessibilityLabel="Αναζήτηση μελών"
                 value={search}
                 onChangeText={setSearch}
               />
@@ -143,7 +147,8 @@ export default function MembersScreen() {
         }}
       />
 
-      <View style={styles.bottomBar}>
+      {/* Clear of the iPhone home indicator */}
+      <View style={[styles.bottomBar, { paddingBottom: spacing.lg + insets.bottom }]}>
         <Button title="Νέο μέλος" icon="addMember" onPress={() => router.push('/new-member')} />
       </View>
     </View>
@@ -165,7 +170,7 @@ const useStyles = makeStyles((c) => ({
   header: { paddingTop: spacing.lg, gap: spacing.md, marginBottom: spacing.md },
   summary: { backgroundColor: c.hero, borderRadius: radius.lg, padding: spacing.xl, alignItems: 'center' },
   summaryLabel: { ...type.caption, color: c.onHeroMuted, fontWeight: '600', letterSpacing: 0.6 },
-  summaryAmount: { ...type.amount, fontSize: 34, color: c.onHero, marginVertical: spacing.xs },
+  summaryAmount: { ...type.display, ...type.amount, color: c.onHero, marginVertical: spacing.xs },
   stats: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm },
   stat: { alignItems: 'center', paddingHorizontal: spacing.lg },
   statValue: { ...type.heading, ...type.amount, color: c.onHero },
@@ -180,12 +185,12 @@ const useStyles = makeStyles((c) => ({
     borderRadius: radius.md,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: c.border,
+    borderColor: c.borderStrong,
   },
   searchInput: { ...type.body, flex: 1, paddingVertical: 12, color: c.text },
   balanceBox: { alignItems: 'flex-end' },
   balance: { ...type.body, ...type.amount },
-  balanceLabel: { ...type.caption, fontSize: 12, color: c.textMuted },
+  balanceLabel: { ...type.small, color: c.textMuted },
   bottomBar: {
     width: '100%',
     maxWidth: MAX_WIDTH,

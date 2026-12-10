@@ -141,7 +141,7 @@ function BulkForm({ count, plans }: { count: number; plans: Plan[] }) {
             keyboardType="decimal-pad"
             placeholder="0,00"
             maxLength={LIMITS.amount}
-            inputStyle={{ ...type.amount, fontSize: 26 }}
+            inputStyle={{ ...type.title, ...type.amount }}
             containerStyle={{ marginTop: 0 }}
           />
         )}

@@ -42,6 +42,8 @@ const ICONS = {
   history: { ios: 'clock.arrow.circlepath', android: 'history' },
   club: { ios: 'building.2', android: 'apartment' },
   refresh: { ios: 'arrow.clockwise', android: 'refresh' },
+  back: { ios: 'chevron.left', android: 'arrow_back' },
+  more: { ios: 'ellipsis.circle', android: 'more_vert' },
 } as const;
 
 export type IconName = keyof typeof ICONS;
