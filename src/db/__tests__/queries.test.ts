@@ -111,24 +111,19 @@ describe('receipts', () => {
   });
 });
 
-describe('bulk charge', () => {
-  it('charges active members only, and the whole batch can be cancelled', async () => {
+describe('older bulk charges', () => {
+  it('can still be cancelled together', async () => {
     const a = await member('Άννα');
     const b = await member('Βασίλης');
-    const c = await member('Γιώργος');
-    await q.setMemberActive(db, c, false);
-
-    const bulk = { batchId: 'batch-1', amountCents: 20000, date: '2027-01-01', description: 'Ετήσια συνδρομή 2027', createdBy: null, planId: 'year1' };
-    expect(await q.bulkCharge(db, bulk)).toBe(2);
-    expect(await q.getMemberBalance(db, c)).toBe(0);
-
-    const dup = await q.findBulkWithDescription(db, 'Ετήσια συνδρομή 2027');
-    expect(dup).toEqual({ date: '2027-01-01', n: 2 });
-
+    for (const id of [a, b]) {
+      await db.runAsync(
+        "INSERT INTO transactions (member_id, type, amount_cents, date, description, batch_id) VALUES (?, 'charge', 20000, '2027-01-01', 'Ετήσια συνδρομή 2027', 'batch-1')",
+        id
+      );
+    }
     expect(await q.cancelBatch(db, 'batch-1', 'λάθος', '2027-01-02')).toBe(2);
     expect(await q.getMemberBalance(db, a)).toBe(0);
     expect(await q.getMemberBalance(db, b)).toBe(0);
-    expect(await q.findBulkWithDescription(db, 'Ετήσια συνδρομή 2027')).toBeNull();
   });
 });
 

@@ -1,7 +1,9 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Text, TextInput, View } from 'react-native';
+import { FlatList, Platform, Text, TextInput, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AppHeader from '@/components/AppHeader';
+import RecentTransactions from '@/components/RecentTransactions';
 import Banner from '@/components/ui/Banner';
 import { Avatar, HeaderButton } from '@/components/ui/bits';
 import Button from '@/components/ui/Button';
@@ -13,9 +15,24 @@ import SegmentedControl from '@/components/ui/SegmentedControl';
 import { listMembersWithBalance } from '@/db/queries';
 import { useFocusQuery } from '@/hooks/useFocusQuery';
 import { euro, searchKey, upperNoAccents } from '@/lib/format';
-import { balanceColor, balanceLabel, makeStyles, MAX_WIDTH, radius, spacing, type, useTheme } from '@/theme';
+import {
+  balanceColor,
+  balanceLabel,
+  makeStyles,
+  MAX_WIDTH,
+  radius,
+  SIDE_PANEL_WIDTH,
+  spacing,
+  type,
+  useTheme,
+  WIDE_BREAKPOINT,
+  WIDE_WIDTH,
+} from '@/theme';
 
 type Filter = 'active' | 'debtors' | 'inactive';
+
+const wideScroller: ViewStyle | undefined =
+  Platform.OS === 'web' ? ({ scrollbarGutter: 'stable' } as ViewStyle) : undefined;
 
 const EMPTY: Record<Filter, { title: string; text: string }> = {
   active: { title: 'Δεν υπάρχουν μέλη ακόμα', text: 'Πρόσθεσε το πρώτο μέλος του ομίλου για να ξεκινήσεις.' },
@@ -28,6 +45,8 @@ export default function MembersScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // Wide window: recent transactions in a column to the right of the list (otherwise under it)
+  const wide = useWindowDimensions().width >= WIDE_BREAKPOINT;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('active');
 
@@ -59,97 +78,108 @@ export default function MembersScreen() {
       <Stack.Screen
         options={{
           headerRight: () => <HeaderButton icon="settings" label="Ρυθμίσεις" onPress={() => router.push('/settings')} />,
+          // Two columns: the web header spans both, so the settings button sits above the side panel
+          ...(Platform.OS === 'web' && wide ? { header: (props) => <AppHeader {...props} width={WIDE_WIDTH} /> } : {}),
         }}
       />
 
-      <FlatList
-        data={shown}
-        keyExtractor={(m) => String(m.id)}
-        style={scrollerStyle}
-        contentContainerStyle={listContent}
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.summary}>
-              <Text style={styles.summaryLabel}>{upperNoAccents('Σύνολο οφειλών')}</Text>
-              <Text style={styles.summaryAmount}>{euro(totalOwed)}</Text>
-              <View style={styles.stats}>
-                <Stat value={activeMembers.length} label="ενεργά μέλη" />
-                <View style={styles.statDivider} />
-                <Stat value={debtors.length} label="χρωστάνε" />
-              </View>
-              {inactiveOwed > 0 ? (
-                <Text style={styles.inactiveOwed}>+ {euro(inactiveOwed)} από ανενεργά μέλη</Text>
-              ) : null}
-            </View>
-
-            {query.error ? (
-              <Banner tone="danger" title="Η λίστα δεν φορτώθηκε">
-                {query.error.message}
-              </Banner>
-            ) : null}
-
-            <SegmentedControl
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { key: 'active', label: 'Ενεργά', count: activeMembers.length },
-                { key: 'debtors', label: 'Οφειλέτες', count: debtors.length },
-                { key: 'inactive', label: 'Ανενεργά', count: inactiveMembers.length },
-              ]}
-            />
-
-            <View style={styles.search}>
-              <Icon name="search" size={20} color={colors.textFaint} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Αναζήτηση με όνομα, Α.Μ. ή τηλέφωνο"
-                placeholderTextColor={colors.textFaint}
-                accessibilityLabel="Αναζήτηση μελών"
-                value={search}
-                onChangeText={setSearch}
-              />
-            </View>
-          </View>
-        }
-        ListEmptyComponent={
-          !loaded ? undefined : q ? (
-            <EmptyState icon="search" title="Κανένα αποτέλεσμα" text={`Δεν βρέθηκε μέλος για «${search.trim()}».`} />
-          ) : (
-            <EmptyState
-              icon={filter === 'inactive' ? 'deactivate' : filter === 'debtors' ? 'check' : 'members'}
-              title={EMPTY[filter].title}
-              text={EMPTY[filter].text}
-              actionLabel={filter === 'active' ? 'Πρόσθεσε μέλος' : undefined}
-              onAction={() => router.push('/new-member')}
-            />
-          )
-        }
-        renderItem={({ item }) => {
-          const active = item.active === 1;
-          return (
-            <ListRow
-              title={item.name}
-              subtitle={item.member_no ? `Α.Μ. ${item.member_no}` : undefined}
-              left={<Avatar name={item.name} muted={!active} />}
-              muted={!active}
-              onPress={() => router.push({ pathname: '/member/[id]', params: { id: String(item.id) } })}
-              right={
-                <View style={styles.balanceBox}>
-                  <Text style={[styles.balance, { color: balanceColor(colors, item.balance_cents) }]}>
-                    {euro(Math.abs(item.balance_cents))}
-                  </Text>
-                  <Text style={styles.balanceLabel}>{balanceLabel(item.balance_cents)}</Text>
+      <View style={wide ? styles.wideRow : styles.flex}>
+        <View style={styles.flex}>
+          <FlatList
+            data={shown}
+            keyExtractor={(m) => String(m.id)}
+            // Two columns: keep space for the scrollbar on the right only, so the list lines up with the header
+            style={wide ? wideScroller : scrollerStyle}
+            contentContainerStyle={wide ? styles.wideListContent : listContent}
+            keyboardShouldPersistTaps="handled"
+            ListHeaderComponent={
+              <View style={styles.header}>
+                <View style={styles.summary}>
+                  <Text style={styles.summaryLabel}>{upperNoAccents('Σύνολο οφειλών')}</Text>
+                  <Text style={styles.summaryAmount}>{euro(totalOwed)}</Text>
+                  <View style={styles.stats}>
+                    <Stat value={activeMembers.length} label="ενεργά μέλη" />
+                    <View style={styles.statDivider} />
+                    <Stat value={debtors.length} label="χρωστάνε" />
+                  </View>
+                  {inactiveOwed > 0 ? (
+                    <Text style={styles.inactiveOwed}>+ {euro(inactiveOwed)} από ανενεργά μέλη</Text>
+                  ) : null}
                 </View>
-              }
-            />
-          );
-        }}
-      />
 
-      {/* Clear of the iPhone home indicator */}
-      <View style={[styles.bottomBar, { paddingBottom: spacing.lg + insets.bottom }]}>
-        <Button title="Νέο μέλος" icon="addMember" onPress={() => router.push('/new-member')} />
+                {query.error ? (
+                  <Banner tone="danger" title="Η λίστα δεν φορτώθηκε">
+                    {query.error.message}
+                  </Banner>
+                ) : null}
+
+                <SegmentedControl
+                  value={filter}
+                  onChange={setFilter}
+                  options={[
+                    { key: 'active', label: 'Ενεργά', count: activeMembers.length },
+                    { key: 'debtors', label: 'Οφειλέτες', count: debtors.length },
+                    { key: 'inactive', label: 'Ανενεργά', count: inactiveMembers.length },
+                  ]}
+                />
+
+                <View style={styles.search}>
+                  <Icon name="search" size={20} color={colors.textFaint} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Αναζήτηση με όνομα, Α.Μ. ή τηλέφωνο"
+                    placeholderTextColor={colors.textFaint}
+                    accessibilityLabel="Αναζήτηση μελών"
+                    value={search}
+                    onChangeText={setSearch}
+                  />
+                </View>
+              </View>
+            }
+            ListEmptyComponent={
+              !loaded ? undefined : q ? (
+                <EmptyState icon="search" title="Κανένα αποτέλεσμα" text={`Δεν βρέθηκε μέλος για «${search.trim()}».`} />
+              ) : (
+                <EmptyState
+                  icon={filter === 'inactive' ? 'deactivate' : filter === 'debtors' ? 'check' : 'members'}
+                  title={EMPTY[filter].title}
+                  text={EMPTY[filter].text}
+                  actionLabel={filter === 'active' ? 'Πρόσθεσε μέλος' : undefined}
+                  onAction={() => router.push('/new-member')}
+                />
+              )
+            }
+            // Phones: recent transactions under the member list (wide screens show them on the right)
+            ListFooterComponent={wide ? undefined : <RecentTransactions />}
+            renderItem={({ item }) => {
+              const active = item.active === 1;
+              return (
+                <ListRow
+                  title={item.name}
+                  subtitle={item.member_no ? `Α.Μ. ${item.member_no}` : undefined}
+                  left={<Avatar name={item.name} muted={!active} />}
+                  muted={!active}
+                  onPress={() => router.push({ pathname: '/member/[id]', params: { id: String(item.id) } })}
+                  right={
+                    <View style={styles.balanceBox}>
+                      <Text style={[styles.balance, { color: balanceColor(colors, item.balance_cents) }]}>
+                        {euro(Math.abs(item.balance_cents))}
+                      </Text>
+                      <Text style={styles.balanceLabel}>{balanceLabel(item.balance_cents)}</Text>
+                    </View>
+                  }
+                />
+              );
+            }}
+          />
+
+          {/* Clear of the iPhone home indicator */}
+          <View style={[styles.bottomBar, wide && styles.wideBottomBar, { paddingBottom: spacing.lg + insets.bottom }]}>
+            <Button title="Νέο μέλος" icon="addMember" onPress={() => router.push('/new-member')} />
+          </View>
+        </View>
+
+        {wide ? <RecentTransactions side style={styles.sidePanel} /> : null}
       </View>
     </View>
   );
@@ -167,6 +197,11 @@ function Stat({ value, label }: { value: number; label: string }) {
 
 const useStyles = makeStyles((c) => ({
   container: { flex: 1, backgroundColor: c.background },
+  flex: { flex: 1, minWidth: 0 },
+  wideRow: { flex: 1, flexDirection: 'row', width: '100%', maxWidth: WIDE_WIDTH, alignSelf: 'center' },
+  wideListContent: { ...listContent, maxWidth: undefined, alignSelf: 'stretch' },
+  wideBottomBar: { maxWidth: undefined, alignSelf: 'stretch' },
+  sidePanel: { width: SIDE_PANEL_WIDTH, flexGrow: 0 },
   header: { paddingTop: spacing.lg, gap: spacing.md, marginBottom: spacing.md },
   summary: { backgroundColor: c.hero, borderRadius: radius.lg, padding: spacing.xl, alignItems: 'center' },
   summaryLabel: { ...type.caption, color: c.onHeroMuted, fontWeight: '600', letterSpacing: 0.6 },

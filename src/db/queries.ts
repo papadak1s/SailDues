@@ -73,11 +73,6 @@ export async function setMemberActive(db: Db, id: number, active: boolean) {
   await db.runAsync('UPDATE members SET active = ? WHERE id = ?', active ? 1 : 0, id);
 }
 
-export async function countActiveMembers(db: Db): Promise<number> {
-  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM members WHERE active = 1');
-  return row?.n ?? 0;
-}
-
 // ---------- Transactions ----------
 
 export type TransactionRow = Transaction & { created_by_name: string | null };
@@ -90,6 +85,20 @@ export function listMemberTransactions(db: Db, memberId: number) {
       WHERE t.member_id = ?
       ORDER BY t.date DESC, t.id DESC`,
     memberId
+  );
+}
+
+export type RecentTransaction = Transaction & { member_name: string };
+
+// The last transactions entered, for all members (newest first)
+export function listRecentTransactions(db: Db, limit = 8) {
+  return db.getAllAsync<RecentTransaction>(
+    `SELECT t.*, m.name AS member_name
+       FROM transactions t
+       JOIN members m ON m.id = t.member_id
+      ORDER BY t.id DESC
+      LIMIT ?`,
+    limit
   );
 }
 
@@ -162,6 +171,7 @@ export async function cancelTransaction(db: Db, id: number, reason: string, date
 }
 
 // Cancels every still-active charge of a bulk charge. Returns how many were cancelled.
+// (New bulk charges can no longer be made, but older data may still contain them.)
 export async function cancelBatch(db: Db, batchId: string, reason: string, dateIso: string): Promise<number> {
   const r = await db.runAsync(
     'UPDATE transactions SET cancelled = 1, cancel_reason = ?, cancelled_at = ? WHERE batch_id = ? AND cancelled = 0',
@@ -170,40 +180,6 @@ export async function cancelBatch(db: Db, batchId: string, reason: string, dateI
     batchId
   );
   return r.changes;
-}
-
-export type BulkCharge = {
-  batchId: string;
-  amountCents: number;
-  date: string;
-  description: string;
-  createdBy: number | null;
-  planId: string | null;
-};
-
-// One charge for every active member, in one statement. Returns how many members were charged.
-export async function bulkCharge(db: Db, b: BulkCharge): Promise<number> {
-  const r = await db.runAsync(
-    `INSERT INTO transactions (member_id, type, amount_cents, date, description, created_by, plan_id, batch_id)
-     SELECT id, 'charge', ?, ?, ?, ?, ?, ? FROM members WHERE active = 1`,
-    b.amountCents,
-    b.date,
-    b.description,
-    b.createdBy,
-    b.planId,
-    b.batchId
-  );
-  return r.changes;
-}
-
-// An earlier, not cancelled bulk charge with the same description (to warn about charging twice)
-export function findBulkWithDescription(db: Db, description: string) {
-  return db.getFirstAsync<{ date: string; n: number }>(
-    `SELECT date, COUNT(*) AS n FROM transactions
-      WHERE batch_id IS NOT NULL AND cancelled = 0 AND description = ?
-      GROUP BY batch_id ORDER BY date DESC LIMIT 1`,
-    description
-  );
 }
 
 // ---------- Receipts ----------

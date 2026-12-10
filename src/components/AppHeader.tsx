@@ -9,16 +9,17 @@ type Props = {
   options: { title?: string; headerRight?: (p: { tintColor?: string; canGoBack: boolean }) => ReactNode };
   route: { name: string };
   navigation: { goBack: () => void };
+  width?: number; // width of the content column to line up with (default: the normal column)
 };
 
 // Web header: the back arrow, title and buttons line up with the centered content column,
 // instead of sitting at the far edges of a wide browser window.
-export default function AppHeader({ back, options, route, navigation }: Props) {
+export default function AppHeader({ back, options, route, navigation, width = MAX_WIDTH }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
   return (
     <View style={styles.bar}>
-      <View style={styles.inner}>
+      <View style={[styles.inner, { maxWidth: width }]}>
         {back ? (
           <Pressable
             onPress={navigation.goBack}
@@ -43,7 +44,6 @@ const useStyles = makeStyles((c) => ({
   bar: { backgroundColor: c.surface, borderBottomWidth: 1, borderBottomColor: c.border },
   inner: {
     width: '100%',
-    maxWidth: MAX_WIDTH,
     alignSelf: 'center',
     height: 56,
     flexDirection: 'row',

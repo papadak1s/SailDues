@@ -68,7 +68,6 @@ function RootStack() {
           <Stack.Screen name="pricing" options={{ title: 'Τιμοκατάλογος' }} />
           <Stack.Screen name="edit-member/[id]" options={{ title: 'Επεξεργασία μέλους' }} />
           <Stack.Screen name="transaction/[id]" options={{ title: 'Κίνηση' }} />
-          <Stack.Screen name="bulk-charge" options={{ title: 'Μαζική χρέωση' }} />
           <Stack.Screen name="data" options={{ title: 'Δεδομένα' }} />
           <Stack.Screen name="club" options={{ title: 'Στοιχεία ομίλου' }} />
           <Stack.Screen name="account" options={{ title: 'Λογαριασμός διαχειριστή' }} />

@@ -82,6 +82,10 @@ export const type = {
 
 // The widest the content gets on a computer screen, so forms don't stretch across a monitor
 export const MAX_WIDTH = 640;
+// Wide windows (computer, tablet in landscape): the member list gets a side panel
+export const SIDE_PANEL_WIDTH = 360;
+export const WIDE_WIDTH = MAX_WIDTH + SIDE_PANEL_WIDTH + 24;
+export const WIDE_BREAKPOINT = 1080;
 
 export function useTheme() {
   const scheme = useColorScheme();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { daysBetween, grToISO, isoToGR } from '@/lib/dates';
 import { centsToInput, compareNames, escapeXml, euro, searchKey } from '@/lib/format';
-import { checkCharge, yearOf } from '@/lib/charge';
+import { checkCharge } from '@/lib/charge';
 import { balanceText, receiptHtml } from '@/lib/receiptHtml';
 import { DEFAULT_CLUB } from '@/config/club';
 
@@ -65,10 +65,6 @@ describe('checkCharge', () => {
     expect(checkCharge({ plan: null, amount: 'x', date: '01/01/2027', description: 'a', descriptionRequired: true }).ok).toBe(false);
     expect(checkCharge({ plan: null, amount: '5', date: '32/01/2027', description: 'a', descriptionRequired: true }).ok).toBe(false);
     expect(checkCharge({ plan: null, amount: '5', date: '01/01/2027', description: ' ', descriptionRequired: true }).ok).toBe(false);
-  });
-  it('takes the year from the chosen date', () => {
-    expect(yearOf('15/01/2031')).toBe(2031);
-    expect(yearOf('15/0')).toBe(new Date().getFullYear());
   });
 });
 

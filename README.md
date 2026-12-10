@@ -30,8 +30,6 @@ from Ρυθμίσεις > Στοιχεία ομίλου (no rebuild needed).
 - Filters: active members, debtors, inactive members, with the total amount owed
   (and what deactivated members still owe)
 - Charges from fixed plans (1 month, 3 months, annual) with editable prices, or a custom amount
-- Bulk charge of all active members (e.g. the annual fee) in one step, with a warning if the same
-  charge was already made and a one-step cancel of the whole bulk charge
 - Payments with automatically numbered PDF receipts (print or share)
 - Cancelling a transaction instead of deleting it, so receipt numbering stays intact
 - Call / SMS reminder / email buttons on each member

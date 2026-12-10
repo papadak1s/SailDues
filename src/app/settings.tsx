@@ -15,7 +15,6 @@ const GROUPS: { title: string; items: { href: Href; icon: IconName; label: strin
   {
     title: 'Χρεώσεις',
     items: [
-      { href: '/bulk-charge', icon: 'bulk', label: 'Μαζική χρέωση', hint: 'Μία χρέωση σε όλα τα ενεργά μέλη' },
       { href: '/pricing', icon: 'pricing', label: 'Τιμοκατάλογος', hint: 'Τιμές μηνιαίας, τρίμηνης, ετήσιας συνδρομής' },
     ],
   },

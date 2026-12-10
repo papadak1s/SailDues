@@ -1,4 +1,4 @@
-// Checks the inputs of a charge or payment form (one place for the single and the bulk charge)
+// Checks the inputs of a charge or payment form
 import type { Plan } from '@/db/types';
 import { grToISO } from './dates';
 import { parseAmount } from './validation';
@@ -32,10 +32,4 @@ export function checkCharge(c: ChargeInput): CheckedCharge | { ok: false; error:
     return { ok: false, error: `Γράψε αιτιολογία${c.descriptionHint ? `, ${c.descriptionHint}` : ''}.` };
   }
   return { ok: true, amountCents, isoDate, description: description || null };
-}
-
-// The year of a typed date ("08/12/2027" -> 2027), or the current year if it is not complete yet
-export function yearOf(dateGR: string): number {
-  const iso = grToISO(dateGR);
-  return iso ? Number(iso.slice(0, 4)) : new Date().getFullYear();
 }
