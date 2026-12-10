@@ -38,7 +38,7 @@ export default function RootLayout() {
 }
 
 function RootStack() {
-  const { admin } = useAuth();
+  const { admin, mustChangePassword } = useAuth();
   const { colors, dark } = useTheme();
   const loggedIn = admin !== null;
 
@@ -57,8 +57,8 @@ function RootStack() {
           header: Platform.OS === 'web' ? (props) => <AppHeader {...props} /> : undefined,
         }}
       >
-        {/* Only visible to a logged-in administrator */}
-        <Stack.Protected guard={loggedIn}>
+        {/* Only visible to a logged-in administrator (who has already replaced a public default password) */}
+        <Stack.Protected guard={loggedIn && !mustChangePassword}>
           <Stack.Screen name="index" options={{ title: 'Μέλη' }} />
           <Stack.Screen name="new-member" options={{ title: 'Νέο μέλος' }} />
           <Stack.Screen name="member/[id]" options={{ title: 'Καρτέλα μέλους' }} />
@@ -68,11 +68,18 @@ function RootStack() {
           <Stack.Screen name="pricing" options={{ title: 'Τιμοκατάλογος' }} />
           <Stack.Screen name="edit-member/[id]" options={{ title: 'Επεξεργασία μέλους' }} />
           <Stack.Screen name="transaction/[id]" options={{ title: 'Κίνηση' }} />
-          <Stack.Screen name="change-password" options={{ title: 'Αλλαγή κωδικού' }} />
           <Stack.Screen name="bulk-charge" options={{ title: 'Μαζική χρέωση' }} />
           <Stack.Screen name="data" options={{ title: 'Δεδομένα' }} />
           <Stack.Screen name="club" options={{ title: 'Στοιχεία ομίλου' }} />
           <Stack.Screen name="account" options={{ title: 'Λογαριασμός διαχειριστή' }} />
+        </Stack.Protected>
+
+        {/* Logged in: also the only screen while a new password must be chosen */}
+        <Stack.Protected guard={loggedIn}>
+          <Stack.Screen
+            name="change-password"
+            options={{ title: mustChangePassword ? 'Νέος κωδικός' : 'Αλλαγή κωδικού' }}
+          />
         </Stack.Protected>
 
         {/* Only visible when nobody is logged in */}

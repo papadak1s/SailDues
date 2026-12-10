@@ -155,6 +155,13 @@ export default function DataScreen() {
       <ListRow icon="table" title="Όλες οι κινήσεις" subtitle="Χρεώσεις, πληρωμές, ακυρώσεις" onPress={exportTransactions} />
 
       {error ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{error}</Banner> : null}
+
+      {/* The login protects the screens, not the stored data: on a shared computer the data can be read without it */}
+      <SectionTitle>Ασφάλεια συσκευής</SectionTitle>
+      <Banner tone="warning" title="Μόνο σε δική σου συσκευή">
+        Ο κωδικός προστατεύει τις οθόνες της εφαρμογής, όχι τα αποθηκευμένα δεδομένα. Χρησιμοποίησε την εφαρμογή σε
+        δική σου συσκευή ή σε δικό σου προφίλ browser, με κλείδωμα οθόνης, και όχι σε κοινόχρηστο υπολογιστή.
+      </Banner>
     </Screen>
   );
 }

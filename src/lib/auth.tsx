@@ -10,6 +10,7 @@ import {
   setSetting,
   SETTING,
 } from '@/db/queries';
+import { DEMO_MODE } from '@/config/app';
 import { checkPassword, hashPassword } from './password';
 
 export type Admin = { id: number; username: string };
@@ -23,6 +24,7 @@ export type LoginResult = { ok: true } | { ok: false; lockedSeconds: number; att
 
 type AuthContextValue = {
   admin: Admin | null; // null = nobody logged in
+  mustChangePassword: boolean; // production builds: the public default password must be replaced first
   login: (username: string, password: string) => Promise<LoginResult>;
   lockedSecondsLeft: () => Promise<number>;
   verifyPassword: (password: string) => Promise<boolean>;
@@ -40,6 +42,7 @@ const nextFrame = () => new Promise((r) => setTimeout(r, 16));
 export function AuthProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [admin, setAdmin] = useState<Admin | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   const lockedSecondsLeft = useCallback(async () => {
     const until = Number(await getSetting(db, SETTING.loginLockedUntil)) || 0;
@@ -67,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const row = await getAdminByUsername(db, username.trim());
       if (row && (await check(row, password))) {
         await setSetting(db, SETTING.loginFailed, '0');
+        setMustChangePassword(!DEMO_MODE && row.default_password === 1);
         setAdmin({ id: row.id, username: row.username });
         return { ok: true };
       }
@@ -99,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!admin || !(await verifyPassword(current))) return false;
       const salt = Crypto.randomUUID();
       await setAdminPassword(db, admin.id, hashPassword(next, salt), salt, false);
+      setMustChangePassword(false);
       return true;
     },
     [db, admin, verifyPassword]
@@ -121,11 +126,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return row?.default_password === 1;
   }, [db, admin]);
 
-  const logout = useCallback(() => setAdmin(null), []);
+  const logout = useCallback(() => {
+    setAdmin(null);
+    setMustChangePassword(false);
+  }, []);
 
   const value = useMemo(
-    () => ({ admin, login, lockedSecondsLeft, verifyPassword, changePassword, changeUsername, usesDefaultPassword, logout }),
-    [admin, login, lockedSecondsLeft, verifyPassword, changePassword, changeUsername, usesDefaultPassword, logout]
+    () => ({
+      admin,
+      mustChangePassword,
+      login,
+      lockedSecondsLeft,
+      verifyPassword,
+      changePassword,
+      changeUsername,
+      usesDefaultPassword,
+      logout,
+    }),
+    [admin, mustChangePassword, login, lockedSecondsLeft, verifyPassword, changePassword, changeUsername, usesDefaultPassword, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

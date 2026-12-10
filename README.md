@@ -124,6 +124,19 @@ scripts/
   make-icons.js draws the app icon, splash and favicon (node scripts/make-icons.js)
 ```
 
+## Security notes
+
+- All data stays on the device (SQLite on the phone, browser storage on the web). There is no server
+  and nothing is sent anywhere.
+- The login protects the app's screens, not the stored data, which is not encrypted. Use the app on
+  your own device or browser profile with a screen lock, not on a shared computer.
+- Builds made with the `production` EAS profile (`EXPO_PUBLIC_DEMO=false`) make the administrator
+  choose a new password at the first login, so the public demo password cannot stay in use. The
+  demo (`npx expo start`, web demo, `preview` APK) keeps the public password for testers.
+- Backup files contain members' personal data and the password hash: keep them private.
+- The web demo is served with a strict Content-Security-Policy and other security headers
+  (`public/_headers`).
+
 ## Notes
 
 Built as a learning project with the help of an AI coding assistant (Claude Code). Every feature

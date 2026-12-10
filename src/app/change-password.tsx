@@ -12,7 +12,7 @@ import { LIMITS, validateNewPassword } from '@/lib/validation';
 import { spacing } from '@/theme';
 
 export default function ChangePasswordScreen() {
-  const { changePassword } = useAuth();
+  const { changePassword, mustChangePassword, logout } = useAuth();
   const router = useRouter();
   const toast = useToast();
   const [current, setCurrent] = useState('');
@@ -20,6 +20,9 @@ export default function ChangePasswordScreen() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // Production builds, first login: the public default password must be replaced before anything else
+  const forced = mustChangePassword;
 
   async function save() {
     setError('');
@@ -48,7 +51,9 @@ export default function ChangePasswordScreen() {
         return;
       }
       toast('Ο κωδικός άλλαξε');
-      router.back();
+      // First login: there is no screen to go back to, so open the member list
+      if (forced) router.replace('/');
+      else router.back();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -60,10 +65,17 @@ export default function ChangePasswordScreen() {
 
   return (
     <Screen>
-      <Banner tone="info">
-        Από εδώ και πέρα θα συνδέεσαι με τον νέο κωδικό. Κράτα τον κάπου ασφαλές: αν τον ξεχάσεις, δεν υπάρχει
-        τρόπος επαναφοράς από την εφαρμογή.
-      </Banner>
+      {forced ? (
+        <Banner tone="warning" title="Όρισε δικό σου κωδικό">
+          Ο αρχικός κωδικός είναι δημόσιος. Για να προστατευτούν τα δεδομένα των μελών, όρισε νέο κωδικό πριν
+          συνεχίσεις. Κράτα τον κάπου ασφαλές: δεν υπάρχει τρόπος επαναφοράς από την εφαρμογή.
+        </Banner>
+      ) : (
+        <Banner tone="info">
+          Από εδώ και πέρα θα συνδέεσαι με τον νέο κωδικό. Κράτα τον κάπου ασφαλές: αν τον ξεχάσεις, δεν υπάρχει
+          τρόπος επαναφοράς από την εφαρμογή.
+        </Banner>
+      )}
 
       <Card style={{ marginTop: spacing.lg }}>
         <TextField label="Τωρινός κωδικός" required value={current} onChangeText={setCurrent} {...common} containerStyle={{ marginTop: 0 }} />
@@ -81,6 +93,16 @@ export default function ChangePasswordScreen() {
       {error ? <Banner tone="danger" style={{ marginTop: spacing.lg }}>{error}</Banner> : null}
 
       <Button title="Αλλαγή κωδικού" icon="key" onPress={save} loading={busy} style={{ marginTop: spacing.xl }} />
+      {forced ? (
+        <Button
+          title="Αποσύνδεση"
+          icon="logout"
+          variant="textDanger"
+          small
+          onPress={logout}
+          style={{ marginTop: spacing.md, alignSelf: 'center' }}
+        />
+      ) : null}
     </Screen>
   );
 }

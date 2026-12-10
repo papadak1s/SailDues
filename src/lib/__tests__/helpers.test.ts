@@ -90,6 +90,11 @@ describe('receiptHtml', () => {
     expect(html).toContain('&quot;Μάκης&quot; &amp; Σία');
     expect(html).toContain('50,00 €');
   });
+  it('escapes the date too, even if a bad one is in the database', () => {
+    const html = receiptHtml({ ...receipt, date: '2026-01-01<img src=x onerror=alert(1)>' }, DEFAULT_CLUB);
+    expect(html).not.toContain('<img');
+    expect(html).toContain('&lt;img');
+  });
   it('describes the balance', () => {
     expect(balanceText(1000)).toMatch(/οφειλής: 10,00/);
     expect(balanceText(-1000)).toMatch(/Πιστωτικό/);

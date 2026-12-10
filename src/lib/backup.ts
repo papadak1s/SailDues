@@ -47,7 +47,8 @@ const isInt = (v: unknown): v is number => Number.isInteger(v);
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isOptStr = (v: unknown) => v === null || v === undefined || typeof v === 'string';
 const isOptInt = (v: unknown) => v === null || v === undefined || Number.isInteger(v);
-const isIsoDate = (v: unknown) => isStr(v) && /^\d{4}-\d{2}-\d{2}/.test(v);
+// Exactly YYYY-MM-DD (nothing after it), so a date can never carry other text into a receipt
+const isIsoDate = (v: unknown): v is string => isStr(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isFlag = (v: unknown) => v === 0 || v === 1;
 
 function fail(what: string, index: number): never {
@@ -96,7 +97,7 @@ export function parseBackup(text: string): Backup {
       password_hash: a.password_hash,
       salt: a.salt,
       default_password: a.default_password === 1 ? 1 : 0,
-      created_at: isStr(a.created_at) ? a.created_at : new Date().toISOString().slice(0, 10),
+      created_at: isIsoDate(a.created_at) ? a.created_at : new Date().toISOString().slice(0, 10),
     };
   });
 
@@ -121,7 +122,7 @@ export function parseBackup(text: string): Backup {
       phone: (m.phone as string | null) ?? null,
       email: (m.email as string | null) ?? null,
       active: m.active as number,
-      created_at: isStr(m.created_at) ? m.created_at : new Date().toISOString().slice(0, 10),
+      created_at: isIsoDate(m.created_at) ? m.created_at : new Date().toISOString().slice(0, 10),
     };
   });
 
@@ -153,7 +154,7 @@ export function parseBackup(text: string): Backup {
       batch_id: isStr(t.batch_id) ? t.batch_id : null,
       cancelled: t.cancelled === 1 ? 1 : 0,
       cancel_reason: isStr(t.cancel_reason) ? t.cancel_reason : null,
-      cancelled_at: isStr(t.cancelled_at) ? t.cancelled_at : null,
+      cancelled_at: isIsoDate(t.cancelled_at) ? t.cancelled_at : null,
     };
   });
 

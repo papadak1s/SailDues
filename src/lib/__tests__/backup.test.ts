@@ -44,6 +44,8 @@ describe('parseBackup', () => {
     ['a missing member', { member_id: 42 }],
     ['an unknown plan', { plan_id: 'nope' }],
     ['a bad date', { date: '1/1/2026' }],
+    // Security: text after the date would reach the printed receipt
+    ['HTML after the date', { date: '2026-01-01<img src=x onerror=alert(1)>' }],
   ])('rejects a transaction with %s', (_, patch) => {
     expect(() => parseBackup(json(withTx(patch)))).toThrow(/κίνηση/);
   });

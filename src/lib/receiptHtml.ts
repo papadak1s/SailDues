@@ -29,6 +29,7 @@ export function clubLines(club: Club): string[] {
   ].filter(Boolean);
 }
 
+// Every value that comes from the database is escaped: a backup file can contain anything.
 export function receiptHtml(d: ReceiptRow, club: Club) {
   const lines = clubLines(club)
     .map((line) => `<p>${esc(line)}</p>`)
@@ -38,7 +39,7 @@ export function receiptHtml(d: ReceiptRow, club: Club) {
 <html>
 <head>
 <meta charset="utf-8">
-<title>Απόδειξη ${d.receiptNo}</title>
+<title>Απόδειξη ${esc(String(d.receiptNo))}</title>
 <style>
   body { font-family: Arial, Helvetica, sans-serif; color: ${PAPER.text}; padding: 32px; }
   .box { border: 2px solid ${PAPER.accent}; border-radius: 8px; padding: 24px; max-width: 640px; margin: 0 auto; }
@@ -67,14 +68,14 @@ export function receiptHtml(d: ReceiptRow, club: Club) {
     </div>
 
     <h2>ΑΠΟΔΕΙΞΗ ΕΙΣΠΡΑΞΗΣ</h2>
-    <div class="no">Αρ. <b>${d.receiptNo}</b> &nbsp;·&nbsp; ${isoToGR(d.date)}</div>
+    <div class="no">Αρ. <b>${esc(String(d.receiptNo))}</b> &nbsp;·&nbsp; ${esc(isoToGR(d.date))}</div>
 
     <table>
       <tr><td class="l">Ελήφθη από</td><td><b>${esc(d.memberName)}</b></td></tr>
       ${d.memberNo ? `<tr><td class="l">Αρ. μητρώου</td><td>${esc(d.memberNo)}</td></tr>` : ''}
-      <tr><td class="l">Ποσό</td><td class="amount">${euro(d.amountCents)}</td></tr>
+      <tr><td class="l">Ποσό</td><td class="amount">${esc(euro(d.amountCents))}</td></tr>
       <tr><td class="l">Αιτιολογία</td><td>${esc(d.description || 'Πληρωμή')}</td></tr>
-      <tr><td class="l">Κατάσταση λογαριασμού</td><td>${balanceText(d.balanceAfterCents)}</td></tr>
+      <tr><td class="l">Κατάσταση λογαριασμού</td><td>${esc(balanceText(d.balanceAfterCents))}</td></tr>
     </table>
 
     <div class="sign">
