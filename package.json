@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "Member dues and receipts for a sailing club. Expo / React Native app for Android, iOS and the web, with all data stored on the device.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/papadak1s/SailDues.git"
+  },
+  "homepage": "https://github.com/papadak1s/SailDues#readme",
   "engines": {
     "node": ">=22.13"
   },

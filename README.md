@@ -1,5 +1,6 @@
 # SailDues
 
+[![CI](https://github.com/papadak1s/SailDues/actions/workflows/ci.yml/badge.svg)](https://github.com/papadak1s/SailDues/actions/workflows/ci.yml)
 ![Expo SDK 58](https://img.shields.io/badge/Expo_SDK-58-000020?logo=expo)
 ![React Native 0.88](https://img.shields.io/badge/React_Native-0.88-61dafb?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178c6?logo=typescript&logoColor=white)
@@ -79,8 +80,8 @@ server and no account to create.
 ### Install and run
 
 ```bash
-git clone https://github.com/<your-username>/saildues.git
-cd saildues
+git clone https://github.com/papadak1s/SailDues.git
+cd SailDues
 npm install
 npm start
 ```
